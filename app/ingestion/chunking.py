@@ -324,6 +324,7 @@ def build_chunks_for_file(root: Path, path: Path, assets_dir: Path | None = None
     tables_manifest: list[dict] = []
     table_index = 0
     pic_index = 0
+    image_page_sections: dict[int, dict] = {}
 
     def section_info(chunk_type: str = "text", raw: str | None = None) -> dict:
         nodes = stack or [overview]
@@ -364,13 +365,20 @@ def build_chunks_for_file(root: Path, path: Path, assets_dir: Path | None = None
             )
 
     for block in blocks:
+        page = block.get("page")
         if block["type"] == "heading":
             emit_body()
             node, top_count = _section_for_heading(stack, block, used_ids, top_count)
             stack.append(node)
+            if page is not None: 
+                image_page_sections[page] = section_info("image_stub")
         elif block["type"] in ("text", "picture"):
-            body.append((block["text"], block.get("page")))
+            if page is not None:
+                image_page_sections.setdefault(page, section_info("image_stub"))
+            body.append((block["text"], page))
         elif block["type"] == "table":
+            if page is not None: 
+                image_page_sections.setdefault(page, section_info("image_stub"))
             emit_body()
             seq += 1
             current_title = stack[-1]["title"] if stack else overview["title"]
@@ -468,6 +476,11 @@ def build_chunks_for_file(root: Path, path: Path, assets_dir: Path | None = None
             page = image.get("slide")
         seq += 1
         part = _image_stub_text(caption)
+        image_section = (
+            image_page_sections.get(page, overview_section)
+            if not caption.strip() and page is not None
+            else overview_section
+        )
         extra = {
             "asset_id": image_id,
             "asset_path": image_path,
@@ -477,7 +490,7 @@ def build_chunks_for_file(root: Path, path: Path, assets_dir: Path | None = None
         chunks.append(
             _chunk_record(
                 file_id, root_str, rel_path, file_name, title,
-                overview_section, part, seq, extra, page=page,
+                image_section, part, seq, extra, page=page,
             )
         )
         body.append((f"[Ref Image: {image_id} - {caption or image_id}]", page))

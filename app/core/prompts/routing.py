@@ -49,10 +49,10 @@ def build_route_prompt(query: str, history_text: str) -> str:
 # One call returns intent and documents (chosen by content, not file names).
 TURN_ROUTER_PROMPT = """You route one message for a document Q&A assistant and decide which documents it is about.
 
-Documents in the folder (id | file name | summary):
+Documents in the folder ([id] file name — title — summary):
 __CARDS__
 
-Currently open documents (from the previous turn):
+Currently open documents from the previous turn ([id] file name — title):
 __CURRENT_DOCS__
 
 Recent conversation:

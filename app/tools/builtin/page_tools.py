@@ -73,8 +73,11 @@ class ReadPageArgs(BaseModel):
     description=(
         f"Read all text, table stubs, and image stubs from the given PDF pages or "
         f"PPTX slides (1-indexed; up to {MAX_PAGES_PER_CALL} pages per call, "
-        "non-consecutive pages allowed). Not supported for unpaginated formats "
-        "(DOCX, MD, HTML, TXT); for those, use list_sections and read_section instead."
+        "non-consecutive pages allowed). Also read page 1 (pages=[1]) when a "
+        "question asks for cover or title-slide metadata (title, author, presenter, "
+        "date, affiliation) that is not in the retrieved context. Not supported for "
+        "unpaginated formats (DOCX, MD, HTML, TXT); for those, use list_sections "
+        "and read_section instead."
     ),
     args_schema=ReadPageArgs,
     max_output_chars=PAGE_TOOL_MAX_CHARS,

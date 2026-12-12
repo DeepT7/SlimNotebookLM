@@ -13,16 +13,16 @@ from .base import (
 )
 
 _DEFAULT_GENERATION_MODELS = (
-    "deepseek/deepseek-v4.1-flash,"
-    "z-ai/glm-5.3-flash,"
+    "deepseek/deepseek-v4.1-flash-1017,"
+    "qwen/qwen3.6-35b-a3b,"
 )
-_DEFAULT_UTILITY_MODELS = "deepseek/deepseek-v4.1-flash"
+_DEFAULT_UTILITY_MODELS = "deepseek/deepseek-v4.1-flash-1017"
 
 # Context window (input + output, tokens) per model id. Missing models use
 # ``default_context_window`` so an unknown id degrades to the safe side.
 _DEFAULT_CONTEXT_WINDOWS = (
-    "deepseek/deepseek-v4.1-flash=1048576,"
-    "z-ai/glm-5.3-flash=200000,"
+    "deepseek/deepseek-v4.1-flash-1017=1048576,"
+    "qwen/qwen3.6-35b-a3b,"
 )
 
 
