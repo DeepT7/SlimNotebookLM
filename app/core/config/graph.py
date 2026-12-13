@@ -8,7 +8,7 @@ class GraphSettings(ConfigGroup):
     max_section_chunks: int = 24
 
     # Small-to-big expansion (answer node widens each chunk to its section).
-    section_expand_per_section: int = 4
+    section_expand_per_section: int = 2
     section_expand_max_chunks: int = 16
 
     # Retrieval relevance gate: drop vector chunks scoring below this cosine
