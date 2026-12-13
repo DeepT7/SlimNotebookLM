@@ -1,4 +1,4 @@
-# PLAN — DocIntel: trợ lý tài liệu local-first (một lõi, nhiều bề mặt)
+# PLAN — LightNotebookLM: trợ lý tài liệu local-first (một lõi, nhiều bề mặt)
 
 > Trạng thái: Phase 0 → 2 xong (test headless). Hướng mới: **API-first**, bỏ Qt/GTK/Electron cho cửa sổ chính.
 

@@ -1,9 +1,42 @@
-const $ = (id) => document.getElementById(id);
+import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js';
 
-/* ------------------------------------------------------------------ status */
+const $ = (id) => document.getElementById(id);
+const baseName = (p) => String(p || '').split('/').filter(Boolean).pop() || p;
+const pref = (k, v) => {
+  try {
+    if (v === undefined) return localStorage.getItem(k);
+    v === null || v === '' ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+  } catch {
+    return null;
+  }
+};
+
+const KEYS = {
+  conv: 'docintel_conversation_id',
+  ext: 'docintel_external_search',
+  think: 'docintel_thinking',
+  model: 'docintel_model',
+  srcOpen: 'docintel_sources_open',
+  histOpen: 'docintel_history_open',
+};
+
+let conversationId = pref(KEYS.conv) || '';
+let allowExternal = pref(KEYS.ext) === '1';
+let thinkingMode = pref(KEYS.think) === '1';
+let selectedModel = pref(KEYS.model) || '';
+let workingSet = [];
+let allSources = [];
+let excludedSet = new Set();
+let activeController = null;
+let isSending = false;
+let activeMenu = null;
+let saveTimer = null;
 let statusTimer;
+const pollingJobs = new Set();
+
 function status(msg, isErr = false) {
   const el = $('status');
+  if (!el) return;
   el.textContent = msg;
   el.classList.toggle('err', isErr);
   el.classList.add('show');
@@ -11,274 +44,57 @@ function status(msg, isErr = false) {
   statusTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
-/* --------------------------------------------------------------------- api */
-async function api(url, { method = 'GET', body } = {}) {
-  const opt = { method, headers: {} };
+async function run(btn, okMsg, fn) {
+  if (btn) { btn.classList.add('loading'); btn.disabled = true; }
+  try {
+    await fn();
+    if (okMsg) status(okMsg);
+    return true;
+  } catch (e) {
+    status(e?.message || 'Request failed', true);
+    return false;
+  } finally {
+    if (btn) { btn.classList.remove('loading'); btn.disabled = false; }
+  }
+}
+
+async function readBody(res) {
+  const raw = await res.text();
+  try { return raw ? JSON.parse(raw) : null; } catch { return raw; }
+}
+
+async function api(url, { method = 'GET', body, signal } = {}) {
+  const opt = { method, headers: {}, signal };
   if (body !== undefined) {
     opt.headers['Content-Type'] = 'application/json';
     opt.body = JSON.stringify(body);
   }
   const res = await fetch(url, opt);
-  const raw = await res.text();
-  let data = null;
-  try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
-  if (!res.ok) throw new Error((data && data.detail) || res.statusText);
+  const data = await readBody(res);
+  if (!res.ok) throw new Error(data?.detail || res.statusText || `HTTP ${res.status}`);
   return data;
 }
 
-// Shared wrapper: shows a spinner on the button while the task runs.
-async function run(btn, okMsg, fn) {
-  if (btn) { btn.classList.add('loading'); btn.disabled = true; }
-  let ok = true;
-  try {
-    await fn();
-    if (okMsg) status(okMsg);
-  } catch (e) {
-    ok = false;
-    status(e.message || 'Request failed', true);
-  } finally {
-    if (btn) { btn.classList.remove('loading'); btn.disabled = false; }
-  }
-  return ok;
-}
-
-/* ------------------------------------------------------------ conversation */
-// Each chat gets its own id, so messages/working-set/inherited scope never mix
-// between conversations (or between two browser windows).
-const CONV_KEY = 'docintel_conversation_id';
-let conversationId = '';
-try { conversationId = localStorage.getItem(CONV_KEY) || ''; } catch { conversationId = ''; }
-
-// Per-user answer options, remembered across reloads. The composer chips read
-// and write these, and every request carries the current value explicitly.
-const PREF_EXTERNAL = 'docintel_external_search';
-const PREF_THINKING = 'docintel_thinking';
-const SOURCES_OPEN_KEY = 'docintel_sources_open';
-
-function readPref(key) {
-  try { return localStorage.getItem(key) === '1'; } catch { return false; }
-}
-function writePref(key, on) {
-  try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* private mode */ }
-}
-
-let allowExternal = readPref(PREF_EXTERNAL);
-let thinkingMode = readPref(PREF_THINKING);
-const pollingIndexJobs = new Set();
-
-function storeConversation(id) {
-  conversationId = id;
-  try { localStorage.setItem(CONV_KEY, id); } catch { /* private mode */ }
-}
-
-function convQuery() {
-  return '?conversation_id=' + encodeURIComponent(conversationId);
-}
+const storeConv = (id) => { conversationId = id; pref(KEYS.conv, id); };
+const convQuery = () => '?conversation_id=' + encodeURIComponent(conversationId);
 
 async function ensureConversation() {
   if (conversationId) return conversationId;
   const r = await api('/api/conversation/new', { method: 'POST', body: {} });
-  storeConversation(r.conversation_id);
+  storeConv(r.conversation_id);
   return conversationId;
 }
 
-/* --------------------------------------------------------------- markdown */
-function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function inlineMd(s) {
-  s = escapeHtml(s);
-  s = s.replace(/`([^`]+)`/g, '<code class="inline">$1</code>');
-  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
-  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-  s = s.replace(/(^|[^_\w])_([^_\n]+)_/g, '$1<em>$2</em>');
-  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  return s;
-}
-
-// Self-contained Markdown -> HTML (escapes first, so it is XSS-safe).
-function renderMarkdown(src) {
-  if (!src) return '';
-  const lines = String(src).replace(/\r\n?/g, '\n').split('\n');
-  const out = [];
-  const isBlockStart = (l) =>
-    /^```/.test(l) || /^#{1,6}\s/.test(l) || /^>\s?/.test(l) ||
-    /^\s*[-*+]\s+/.test(l) || /^\s*\d+[.)]\s+/.test(l) ||
-    /^\s*([-*_])\1{2,}\s*$/.test(l);
-
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-
-    const fence = line.match(/^```(.*)$/);
-    if (fence) {
-      const lang = fence[1].trim();
-      const buf = [];
-      i++;
-      while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
-      i++;
-      out.push(`<pre class="code"><code${lang ? ` data-lang="${escapeHtml(lang)}"` : ''}>${escapeHtml(buf.join('\n'))}</code></pre>`);
-      continue;
-    }
-    if (!line.trim()) { i++; continue; }
-
-    const h = line.match(/^(#{1,6})\s+(.*)$/);
-    if (h) { out.push(`<h${h[1].length}>${inlineMd(h[2])}</h${h[1].length}>`); i++; continue; }
-
-    if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
-
-    if (/^>\s?/.test(line)) {
-      const buf = [];
-      while (i < lines.length && /^>\s?/.test(lines[i])) { buf.push(lines[i].replace(/^>\s?/, '')); i++; }
-      out.push(`<blockquote>${renderMarkdown(buf.join('\n'))}</blockquote>`);
-      continue;
-    }
-
-    // table: header row + separator row
-    if (line.includes('|') && i + 1 < lines.length &&
-        lines[i + 1].includes('-') && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
-      const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-      const head = cells(line);
-      i += 2;
-      const rows = [];
-      while (i < lines.length && lines[i].includes('|')) { rows.push(cells(lines[i])); i++; }
-      out.push(
-        '<table><thead><tr>' + head.map((c) => `<th>${inlineMd(c)}</th>`).join('') + '</tr></thead><tbody>' +
-        rows.map((r) => '<tr>' + r.map((c) => `<td>${inlineMd(c)}</td>`).join('') + '</tr>').join('') +
-        '</tbody></table>'
-      );
-      continue;
-    }
-
-    if (/^\s*[-*+]\s+/.test(line)) {
-      const buf = [];
-      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) { buf.push(lines[i].replace(/^\s*[-*+]\s+/, '')); i++; }
-      out.push('<ul>' + buf.map((x) => `<li>${inlineMd(x)}</li>`).join('') + '</ul>');
-      continue;
-    }
-
-    if (/^\s*\d+[.)]\s+/.test(line)) {
-      const buf = [];
-      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) { buf.push(lines[i].replace(/^\s*\d+[.)]\s+/, '')); i++; }
-      out.push('<ol>' + buf.map((x) => `<li>${inlineMd(x)}</li>`).join('') + '</ol>');
-      continue;
-    }
-
-    const buf = [line];
-    i++;
-    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) { buf.push(lines[i]); i++; }
-    out.push(`<p>${inlineMd(buf.join('\n')).replace(/\n/g, '<br>')}</p>`);
-  }
-  return out.join('\n');
-}
-
-/* ------------------------------------------------------------ shared bits */
-function sourcesHtml(sources, externalSources = []) {
-  const blocks = [];
-  const local = (sources || []).map((s, i) => {
-    const label = s.title || s.path || 'source';
-    const page = typeof s.page === 'number' && s.page > 0 ? ` · p. ${s.page}` : '';
-    const sectionLabel = s.section_title_clean || s.section_heading;
-    const sec = sectionLabel ? ' · ' + sectionLabel : '';
-    const score = typeof s.score === 'number' ? ` · ${s.score.toFixed(3)}` : '';
-    return `<span class="src"><b>[${i + 1}]</b> ${escapeHtml(label)}${page}${escapeHtml(sec)}${score}</span>`;
-  }).join('');
-  if (local) {
-    blocks.push(`<div class="muted" style="margin-bottom:4px">Sources</div>${local}`);
-  }
-  // Web results have no local path/score: show the title linked to the URL so
-  // the citation in the answer can be verified.
-  const web = (externalSources || []).map((s) => {
-    const title = s.title || s.url || 'web result';
-    const href = s.url ? ` href="${escapeHtml(s.url)}"` : '';
-    const snippet = s.snippet
-      ? `<div class="muted">${escapeHtml(s.snippet.slice(0, 160))}</div>`
-      : '';
-    return `<div class="src web"><a${href} target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>${snippet}</div>`;
-  }).join('');
-  if (web) {
-    blocks.push(`<div class="muted" style="margin:6px 0 4px">Web sources</div>${web}`);
-  }
-  if (!blocks.length) return '';
-  const count = (sources || []).length + (externalSources || []).length;
-  return `<details class="sources"><summary>Sources (${count})</summary><div class="sources-body">${blocks.join('')}</div></details>`;
-}
-
-/* -------------------------------------------------------------------- chat */
-function scrollDown() {
-  const m = $('messages');
-  m.scrollTop = m.scrollHeight;
-}
-
-function clearEmpty() {
-  const e = $('msglist').querySelector('.empty');
-  if (e) e.remove();
-}
-
-function showEmpty() {
-  $('msglist').innerHTML =
-    '<div class="empty"><h2>Ask your documents</h2>' +
-    '<p>Pick a folder on the left, update the index, then ask anything.</p></div>';
-}
-
-function addUser(text) {
-  clearEmpty();
-  const el = document.createElement('div');
-  el.className = 'msg user';
-  const b = document.createElement('div');
-  b.className = 'bubble';
-  b.textContent = text;
-  el.appendChild(b);
-  $('msglist').appendChild(el);
-  scrollDown();
-  return el;
-}
-
-function addBot(text, thinking = false, sources = [], externalSources = []) {
-  clearEmpty();
-  const el = document.createElement('div');
-  el.className = 'msg bot';
-  const av = document.createElement('div');
-  av.className = 'avatar';
-  av.textContent = 'AI';
-  const c = document.createElement('div');
-  c.className = 'content md' + (thinking ? ' thinking' : '');
-  if (thinking) c.textContent = text;
-  else c.innerHTML = renderMarkdown(text) + sourcesHtml(sources, externalSources);
-  el.append(av, c);
-  $('msglist').appendChild(el);
-  scrollDown();
-  return el;
-}
-
-function autoGrow(el) {
-  el.style.height = 'auto';
-  el.style.height = Math.min(el.scrollHeight, 200) + 'px';
-}
-
-/**
- * POST and read a Server-Sent Events response.
- * EventSource cannot send a JSON body, so the stream is parsed by hand. One
- * frame = optional `event:` line(s) plus `data:` lines; comments (": ...")
- * are heartbeats and are skipped.
- */
-async function streamAsk(body, onEvent) {
+async function streamAsk(body, onEvent, signal) {
   const res = await fetch('/api/ask/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok) {
-    const raw = await res.text();
-    let data = null;
-    try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
-    throw new Error((data && data.detail) || res.statusText);
+    const data = await readBody(res);
+    throw new Error(data?.detail || res.statusText || `HTTP ${res.status}`);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -293,73 +109,134 @@ async function streamAsk(body, onEvent) {
     }
     if (!data.length) return;
     let payload = {};
-    try { payload = JSON.parse(data.join('\n')); } catch { payload = {}; }
+    try { payload = JSON.parse(data.join('\n')); } catch {}
     onEvent(event, payload);
   };
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
-    let idx;
-    while ((idx = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, idx);
-      buf = buf.slice(idx + 2);
-      flush(block);
-    }
+    for (let idx; (idx = buf.indexOf('\n\n')) >= 0; buf = buf.slice(idx + 2)) flush(buf.slice(0, idx));
   }
   buf += decoder.decode();
   if (buf.trim()) flush(buf);
 }
 
-async function send(btn) {
+/* ------------------------------------------------------------------- chat */
+function scrollDown(force = false) {
+  const m = $('messages');
+  if (m && (force || m.scrollHeight - m.scrollTop - m.clientHeight < 80)) m.scrollTop = m.scrollHeight;
+}
+
+function showEmpty() {
+  $('msglist').innerHTML =
+    '<div class="empty"><h2>Ask your documents</h2>' +
+    '<p>Pick a folder on the left, update the index, then ask anything.</p></div>';
+}
+
+function renderWorkingSet(docs) {
+  workingSet = Array.isArray(docs) ? docs : [];
+  $('workingset').innerHTML = workingSet.map((p) =>
+    `<span class="chip" title="${escapeHtml(p)}"><span class="chip-label">${escapeHtml(baseName(p))}</span>` +
+    `<button class="chip-x" data-path="${escapeHtml(p)}" aria-label="Unpin">×</button></span>`,
+  ).join('');
+}
+
+function msgHtml(role, text, thinking = false, sources = [], externalSources = []) {
+  if (role === 'user') return `<div class="msg user"><div class="bubble">${escapeHtml(text)}</div></div>`;
+  const body = thinking ? escapeHtml(text) : renderMarkdown(text) + sourcesHtml(sources, externalSources);
+  return `<div class="msg bot"><div class="avatar">AI</div><div class="content md${thinking ? ' thinking' : ''}">${body}</div></div>`;
+}
+
+function appendMsg(role, text, thinking = false, sources = [], externalSources = []) {
+  const list = $('msglist');
+  list.querySelector('.empty')?.remove();
+  list.insertAdjacentHTML('beforeend', msgHtml(role, text, thinking, sources, externalSources));
+  scrollDown(role === 'user' || thinking);
+  return list.lastElementChild;
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+}
+
+function abortActiveAsk() {
+  activeController?.abort();
+  activeController = null;
+  isSending = false;
+}
+
+async function startNewChat() {
+  abortActiveAsk();
+  const r = await api('/api/conversation/new', { method: 'POST', body: {} });
+  storeConv(r.conversation_id);
+  renderWorkingSet([]);
+  showEmpty();
+  await Promise.all([loadState(), loadHistory()]);
+}
+
+async function send() {
+  if (isSending) return;
   const input = $('aq');
   const query = input.value.trim();
   if (!query) return;
-  addUser(query);
+
+  const btn = $('btnAsk');
+  const controller = new AbortController();
+  isSending = true;
+  activeController = controller;
+
+  appendMsg('user', query);
   input.value = '';
   autoGrow(input);
-
-  const thinking = addBot('Processing…', true);
+  const thinking = appendMsg('assistant', 'Processing…', true);
   const statusEl = thinking.querySelector('.content');
   if (btn) { btn.classList.add('loading'); btn.disabled = true; }
+
   try {
     await ensureConversation();
-    // The server owns the selection (excluded_docs); the flag tells it to apply it.
-    // The two answer options are explicit per request, so the user can change
-    // them from message to message without touching any stored state.
-    const body = {
-      query,
-      use_selection: true,
-      conversation_id: conversationId,
-      allow_external: allowExternal,
-      thinking: thinkingMode,
-    };
+    if (controller.signal.aborted) return;
+
     let result = null;
     let streamError = null;
-    await streamAsk(body, (event, data) => {
-      if (event === 'status' && data.message) {
-        statusEl.textContent = data.message;
-        scrollDown();
-      } else if (event === 'done') {
-        result = data;
-      } else if (event === 'error') {
-        streamError = data.message || 'request failed';
-      }
-    });
+    await streamAsk(
+      {
+        query,
+        use_selection: true,
+        conversation_id: conversationId,
+        allow_external: allowExternal,
+        thinking: thinkingMode,
+        model: selectedModel || null,
+      },
+      (event, data) => {
+        if (event === 'status' && data.message) {
+          statusEl.textContent = data.message;
+          scrollDown(false);
+        } else if (event === 'done') result = data;
+        else if (event === 'error') streamError = data.message || 'request failed';
+      },
+      controller.signal,
+    );
+
     thinking.remove();
+    if (controller.signal.aborted) return;
     if (result) {
-      addBot(result.answer || '(no answer)', false, result.sources || [], result.external_sources || []);
+      appendMsg('assistant', result.answer || '(no answer)', false, result.sources || [], result.external_sources || []);
       if (result.working_set) renderWorkingSet(result.working_set);
+      loadHistory().catch(() => null);
       status('Answer ready');
     } else {
-      addBot('Error: ' + (streamError || 'stream ended before the answer'), false, []);
+      appendMsg('assistant', 'Error: ' + (streamError || 'stream ended before the answer'));
       status(streamError || 'request failed', true);
     }
   } catch (e) {
     thinking.remove();
-    addBot('Error: ' + (e.message || 'request failed'), false, []);
-    status(e.message, true);
+    if (e?.name === 'AbortError') return;
+    appendMsg('assistant', 'Error: ' + (e?.message || 'request failed'));
+    status(e?.message || 'request failed', true);
   } finally {
+    if (activeController === controller) { activeController = null; isSending = false; }
     if (btn) { btn.classList.remove('loading'); btn.disabled = false; }
     input.focus();
   }
@@ -369,154 +246,148 @@ async function loadSession() {
   try {
     const s = await api('/api/session' + convQuery());
     if (Array.isArray(s) && s.length) {
-      $('msglist').innerHTML = '';
-      s.forEach((m) => (m.role === 'user' ? addUser(m.content) : addBot(m.content, false, [])));
-    } else {
-      showEmpty();
-    }
+      $('msglist').innerHTML = s.map((m) => msgHtml(m.role, m.content)).join('');
+      scrollDown(true);
+    } else showEmpty();
   } catch {
     showEmpty();
   }
 }
 
-/* ------------------------------------------------------------ working set */
-let workingSet = [];
+/* ----------------------------------------------------------- chat history */
+const PIN_SVG = '<svg class="chat-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4v5l3 3v2h-5v6l-1 2-1-2v-6H6v-2l3-3V4h6z"/></svg>';
 
-function baseName(p) {
-  return String(p || '').split('/').filter(Boolean).pop() || p;
+function formatChatTime(ts) {
+  if (!ts) return '';
+  const diff = Math.max(0, Math.floor(Date.now() / 1000 - ts));
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return `${Math.floor(diff / 86400)}d ago`;
 }
 
-function renderWorkingSet(docs) {
-  workingSet = Array.isArray(docs) ? docs : [];
-  const el = $('workingset');
-  el.innerHTML = workingSet.map((p) =>
-    `<span class="chip" title="${escapeHtml(p)}">` +
-      `<span class="chip-label">${escapeHtml(baseName(p))}</span>` +
-      `<button class="chip-x" data-path="${escapeHtml(p)}" aria-label="Unpin">×</button>` +
-    `</span>`
-  ).join('');
+function closeChatMenu() {
+  const menu = $('chatMenu');
+  if (menu) menu.hidden = true;
+  document.querySelectorAll('.chat-item.menu-open').forEach((el) => el.classList.remove('menu-open'));
+  activeMenu = null;
 }
 
-async function unpin(path) {
-  const remaining = workingSet.filter((p) => p !== path);
+function openChatMenu(btn, item) {
+  const menu = $('chatMenu');
+  if (!menu || !item) return;
+  const convId = item.dataset.convId || '';
+  if (activeMenu?.convId === convId && !menu.hidden) { closeChatMenu(); return; }
+
+  closeChatMenu();
+  const pinned = item.dataset.pinned === '1';
+  activeMenu = { convId, pinned, title: item.dataset.title || '' };
+  item.classList.add('menu-open');
+  const pinLabel = menu.querySelector('[data-pin-label]');
+  if (pinLabel) pinLabel.textContent = pinned ? 'Unpin' : 'Pin';
+
+  menu.hidden = false;
+  const b = btn.getBoundingClientRect();
+  const m = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(b.right + 6, window.innerWidth - m.width - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(b.bottom + 4, window.innerHeight - m.height - 8))}px`;
+}
+
+async function loadHistory() {
+  const box = $('historyList');
+  if (!box) return;
+  closeChatMenu();
   try {
-    const r = await api('/api/working-set', {
-      method: 'POST',
-      body: { paths: remaining, conversation_id: conversationId },
-    });
-    renderWorkingSet(r.active_docs || remaining);
-    status('Unpinned ' + baseName(path));
-  } catch (e) {
-    status(e.message, true);
+    const all = await api('/api/conversations');
+    const visible = (all || []).filter((c) => (c.messages || 0) > 0 || c.conversation_id === conversationId);
+    if (!visible.length) { box.innerHTML = '<div class="muted">No past chats yet.</div>'; return; }
+
+    box.innerHTML = visible.map((c) => {
+      const title = c.title || 'New chat';
+      const count = c.messages || 0;
+      const when = formatChatTime(c.updated_at);
+      return (
+        `<div class="chat-item${c.conversation_id === conversationId ? ' active' : ''}" ` +
+        `data-conv-id="${escapeHtml(c.conversation_id)}" data-pinned="${c.pinned ? '1' : '0'}" data-title="${escapeHtml(title)}">` +
+        `<div class="chat-main"><div class="chat-title-row">${c.pinned ? PIN_SVG : ''}` +
+        `<div class="chat-title" title="${escapeHtml(title)}">${escapeHtml(title)}</div></div>` +
+        `<div class="chat-meta">${count} msg${count === 1 ? '' : 's'}${when ? ' · ' + when : ''}</div></div>` +
+        `<button class="chat-menu-btn" type="button" title="Chat options" aria-label="Chat options" aria-haspopup="menu">⋮</button></div>`
+      );
+    }).join('');
+  } catch {
+    box.innerHTML = '<div class="muted">Could not load chats.</div>';
   }
 }
 
-/* -------------------------------------------------------- source toggles */
-// Explicit selection: unchecked files are removed from the query scope. This
-// beats guessing from the message text — the user's choice is authoritative.
-let allSources = [];
-let excludedSet = new Set();
+async function handleChatMenuAction(action) {
+  if (!activeMenu) return;
+  const { convId, pinned, title } = activeMenu;
+  closeChatMenu();
+  try {
+    if (action === 'pin') {
+      await api('/api/conversation/' + encodeURIComponent(convId), { method: 'PATCH', body: { pinned: !pinned } });
+      await loadHistory();
+      status(!pinned ? 'Chat pinned' : 'Chat unpinned');
+    } else if (action === 'rename') {
+      const next = window.prompt('Rename chat (leave blank to restore auto title):', title || '');
+      if (next === null) return;
+      await api('/api/conversation/' + encodeURIComponent(convId), { method: 'PATCH', body: { title: next.trim() } });
+      await loadHistory();
+      status('Chat renamed');
+    } else if (action === 'remove') {
+      await api('/api/conversation/' + encodeURIComponent(convId), { method: 'DELETE' });
+      if (convId === conversationId) await startNewChat();
+      else await loadHistory();
+      status('Chat removed');
+    }
+  } catch (e) {
+    status(e?.message || 'Action failed', true);
+  }
+}
 
-function setSourcesOpen(open) {
-  $('sourcesBody').hidden = !open;
-  $('btnToggleSrc').textContent = open ? '▾' : '▸';
-  $('btnToggleSrc').setAttribute('aria-expanded', String(open));
-  $('btnToggleSrc').title = open ? 'Collapse file list' : 'Expand file list';
-  try { localStorage.setItem(SOURCES_OPEN_KEY, open ? '1' : '0'); } catch { /* private mode */ }
+/* -------------------------------------------------------- folder & sources */
+function updateSourceHint() {
+  const total = allSources.length;
+  const active = total - excludedSet.size;
+  $('srcHint').textContent = !total ? '' : active === 0 ? `0/${total} selected · No-Context mode` : `${active}/${total} selected`;
 }
 
 function renderSources() {
   const el = $('sources');
-  if (!allSources.length) {
-    el.innerHTML = '<div class="muted">No indexed files. Pick a folder and Update index.</div>';
-    updateSourceHint();
-    return;
-  }
-  el.innerHTML = allSources.map((p) => {
-    const on = !excludedSet.has(p);
-    return '<label class="src-item">' +
-      '<input type="checkbox" data-path="' + escapeHtml(p) + '"' + (on ? ' checked' : '') + '>' +
-      '<span class="src-name" title="' + escapeHtml(p) + '">' + escapeHtml(baseName(p)) + '</span>' +
-      '</label>';
-  }).join('');
+  el.innerHTML = allSources.length
+    ? allSources.map((p) =>
+        `<label class="src-item"><input type="checkbox" data-path="${escapeHtml(p)}"${excludedSet.has(p) ? '' : ' checked'}>` +
+        `<span class="src-name" title="${escapeHtml(p)}">${escapeHtml(baseName(p))}</span></label>`,
+      ).join('')
+    : '<div class="muted">No indexed files. Pick a folder and resync.</div>';
   updateSourceHint();
-}
-
-function renderFailures(failures) {
-  const el = $('failures');
-  if (!el) return;
-  const list = failures || [];
-  if (!list.length) { el.innerHTML = ''; return; }
-  el.innerHTML =
-    '<div class="failures-head">' + list.length +
-    (list.length === 1 ? ' file could not be indexed' : ' files could not be indexed') +
-    '</div>' +
-    list.map((f) =>
-      '<div class="fail-item">' +
-        '<span class="fail-name" title="' + escapeHtml(f.rel_path) + '">' +
-          escapeHtml(baseName(f.rel_path)) + '</span>' +
-        '<span class="fail-msg">' + escapeHtml(f.error || 'unknown error') + '</span>' +
-      '</div>'
-    ).join('');
-}
-
-async function loadFailures() {
-  try {
-    renderFailures(await api('/api/index/failures'));
-  } catch {
-    renderFailures([]);
-  }
-}
-
-function updateSourceHint() {
-  const total = allSources.length;
-  const active = total - excludedSet.size;
-  if (!total) {
-    $('srcHint').textContent = '';
-    return;
-  }
-  $('srcHint').textContent = active === 0
-    ? `0/${total} selected · No-Context mode`
-    : `${active}/${total} selected`;
 }
 
 async function loadSources() {
-  try {
-    const list = await api('/api/sources');
-    allSources = (list || []).map((s) => s.path).filter(Boolean);
-  } catch {
-    allSources = [];
-  }
-  // Drop stale selections that no longer exist in the folder.
-  excludedSet = new Set([...excludedSet].filter((p) => allSources.includes(p)));
+  const [srcRes, failRes] = await Promise.allSettled([api('/api/sources'), api('/api/index/failures')]);
+  allSources = srcRes.status === 'fulfilled' ? (srcRes.value || []).map((s) => s.path).filter(Boolean) : [];
+  const valid = new Set(allSources);
+  excludedSet = new Set([...excludedSet].filter((p) => valid.has(p)));
   renderSources();
-  await loadFailures();
+
+  const failures = failRes.status === 'fulfilled' ? failRes.value || [] : [];
+  $('failures').innerHTML = failures.length
+    ? `<div class="failures-head">${failures.length} ${failures.length === 1 ? 'file' : 'files'} could not be indexed</div>` +
+      failures.map((f) =>
+        `<div class="fail-item"><span class="fail-name" title="${escapeHtml(f.rel_path)}">${escapeHtml(baseName(f.rel_path))}</span>` +
+        `<span class="fail-msg">${escapeHtml(f.error || 'unknown error')}</span></div>`,
+      ).join('')
+    : '';
 }
 
-async function saveSelection() {
-  try {
-    await api('/api/selection', { method: 'POST', body: { paths: [...excludedSet] } });
-  } catch (e) {
-    status(e.message, true);
-  }
+async function saveSelectionNow() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try { await api('/api/selection', { method: 'POST', body: { paths: [...excludedSet] } }); }
+  catch (e) { status(e.message, true); }
 }
 
-function onSourceToggle(e) {
-  const cb = e.target.closest('input[type="checkbox"]');
-  if (!cb || !cb.dataset.path) return;
-  if (cb.checked) excludedSet.delete(cb.dataset.path);
-  else excludedSet.add(cb.dataset.path);
-  updateSourceHint();
-  saveSelection();
-}
-
-async function setAllSources(all) {
-  excludedSet = all ? new Set() : new Set(allSources);
-  renderSources();
-  await saveSelection();
-}
-
-/* ------------------------------------------------------------ side tools */
 async function loadState() {
   const s = await api('/api/state' + convQuery());
   $('state').textContent = 'scope: ' + (s.scope || '(none)');
@@ -528,31 +399,62 @@ async function useFolder(path, btn) {
   path = (path || '').trim();
   if (!path) { status('Select a folder', true); return false; }
   return run(btn, 'Folder selected', async () => {
-    try {
-      await api('/api/scope', {
-        method: 'POST',
-        body: { path, conversation_id: conversationId },
-      });
-    } catch (e) {
-      // Keep the error visible (the status toast disappears quickly).
-      $('state').textContent = e.message || 'Folder not found';
-      throw e;
-    }
-    // A new folder starts a fresh context for this conversation.
-    $('msglist').innerHTML = '';
+    abortActiveAsk();
+    try { await api('/api/scope', { method: 'POST', body: { path, conversation_id: conversationId } }); }
+    catch (e) { $('state').textContent = e.message || 'Folder not found'; throw e; }
     renderWorkingSet([]);
     showEmpty();
     await loadState();
-    await loadSources();
-    await loadSession();
+    await Promise.all([loadSources(), loadSession(), loadHistory()]);
   });
+}
+
+async function pollIndexJob(jobId) {
+  if (pollingJobs.has(jobId)) return;
+  pollingJobs.add(jobId);
+  $('state').textContent = 'Indexing…';
+  let lastDone = 0, refreshing = false, failures = 0;
+  try {
+    let job = null;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1000));
+      try {
+        job = await api('/api/job/' + encodeURIComponent(jobId));
+        failures = 0;
+      } catch {
+        if (++failures >= 3) { job = null; break; }
+        continue;
+      }
+      const p = job?.progress;
+      if (p?.total) {
+        $('state').textContent = `Indexing ${p.done}/${p.total}${p.current ? ` (${p.current})` : ''}…`;
+        if (p.done > lastDone && !refreshing) {
+          lastDone = p.done;
+          refreshing = true;
+          loadSources().catch(() => null).finally(() => { refreshing = false; });
+        }
+      }
+      if (!job || job.status === 'done' || job.status === 'error') break;
+    }
+    if (!job || job.status === 'error') {
+      status(job?.error || 'Index failed', true);
+      $('state').textContent = '';
+      return;
+    }
+    await loadSources();
+    const failed = job.result?.failed ? Object.keys(job.result.failed).length : 0;
+    $('state').textContent = failed ? `Index updated · ${failed} ${failed === 1 ? 'file' : 'files'} skipped (see Sources)` : 'Index updated';
+    if (failed) status(`${failed} ${failed === 1 ? 'file' : 'files'} could not be indexed`, true);
+  } finally {
+    pollingJobs.delete(jobId);
+  }
 }
 
 async function syncIndex(btn) {
   return run(btn, 'Indexing started', async () => {
     const r = await api('/api/sync', { method: 'POST', body: {} });
-    if (!r || !r.job_id) { await loadSources(); return; }
-    pollIndexJob(r.job_id);
+    if (r?.job_id) pollIndexJob(r.job_id);
+    else await loadSources();
   });
 }
 
@@ -562,40 +464,7 @@ function formatRelative(ts) {
   const days = Math.floor((Date.now() / 1000 - ts) / 86400);
   if (days <= 0) return 'used today';
   if (days === 1) return 'used yesterday';
-  if (days < 30) return `used ${days} days ago`;
-  return `used ${Math.floor(days / 30)} months ago`;
-}
-
-function renderFolders(folders) {
-  const box = $('folderList');
-  if (!folders || !folders.length) {
-    box.textContent = 'No indexed folders.';
-    return;
-  }
-  box.innerHTML = '';
-  for (const f of folders) {
-    const row = document.createElement('div');
-    row.className = 'folder-row';
-    const name = document.createElement('div');
-    name.className = 'folder-name';
-    name.textContent = f.scope;
-    const meta = document.createElement('div');
-    meta.className = 'folder-meta';
-    meta.textContent = `${f.files} files · ${formatRelative(f.last_used)}`;
-    const btn = document.createElement('button');
-    btn.className = 'ghost danger small';
-    btn.textContent = 'Clean';
-    btn.dataset.scope = f.scope;
-    row.append(name, meta, btn);
-    box.appendChild(row);
-  }
-}
-
-function syncAutoCleanHint(days) {
-  const hint = $('autoCleanHint');
-  hint.textContent = days > 0
-    ? `Folders not opened for ${days} days are cleaned automatically when the app starts.`
-    : 'Indexes are kept until you clean them here.';
+  return days < 30 ? `used ${days} days ago` : `used ${Math.floor(days / 30)} months ago`;
 }
 
 async function loadSettings() {
@@ -609,213 +478,163 @@ async function loadSettings() {
     select.appendChild(opt);
   }
   select.value = String(days);
-  syncAutoCleanHint(days);
-  renderFolders(s.folders);
+  $('autoCleanHint').textContent = days > 0
+    ? `Folders not opened for ${days} days are cleaned automatically when the app starts.`
+    : 'Indexes are kept until you clean them here.';
+
+  const folders = s.folders || [];
+  $('folderList').innerHTML = folders.length
+    ? folders.map((f) =>
+        `<div class="folder-row"><div class="folder-name">${escapeHtml(f.scope)}</div>` +
+        `<div class="folder-meta">${f.files} files · ${formatRelative(f.last_used)}</div>` +
+        `<button class="ghost danger small" data-scope="${escapeHtml(f.scope)}">Clean</button></div>`,
+      ).join('')
+    : 'No indexed folders.';
 }
 
-async function openSettings() {
-  $('settingsModal').hidden = false;
-  try { await loadSettings(); } catch (e) { status(e.message, true); }
+/* ----------------------------------------------------------------- wiring */
+function bindCollapsible(toolId, bodyId, btnId, storageKey, label) {
+  const tool = $(toolId), body = $(bodyId), btn = $(btnId);
+  if (!tool || !body || !btn) return;
+  const apply = (open) => {
+    body.hidden = !open;
+    btn.textContent = open ? '▾' : '▸';
+    btn.setAttribute('aria-expanded', String(open));
+    btn.title = `${open ? 'Collapse' : 'Expand'} ${label}`;
+    pref(storageKey, open ? '1' : '0');
+  };
+  apply(pref(storageKey) !== '0');
+  tool.querySelector('.tool-head').addEventListener('click', () => apply(body.hidden));
 }
 
-function closeSettings() {
-  $('settingsModal').hidden = true;
+function bindModeChip(id, get, set) {
+  const btn = $(id);
+  if (!btn) return;
+  const sync = () => { btn.setAttribute('aria-pressed', String(get())); btn.classList.toggle('on', get()); };
+  sync();
+  btn.addEventListener('click', () => { set(!get()); sync(); });
 }
 
-async function setAutoClean(days) {
+async function loadModels() {
+  const select = $('modelSelect');
+  if (!select) return;
   try {
-    await api('/api/settings', { method: 'POST', body: { auto_clean_days: Number(days) } });
-    syncAutoCleanHint(Number(days));
-  } catch (e) { status(e.message, true); }
-}
-
-async function cleanScope(scope, btn) {
-  if (!confirm(`Remove the search index for this folder?\n\n${scope}\n\nThe files on disk are not touched.`)) return;
-  return run(btn, 'Index cleaned', async () => {
-    await api('/api/prune?scope=' + encodeURIComponent(scope), { method: 'POST' });
-    await loadSettings();
-    await loadSources();
-  });
-}
-
-async function cleanAll(btn) {
-  if (!confirm('Remove the search index for ALL indexed folders?\n\nThe files on disk are not touched.')) return;
-  return run(btn, 'All indexes cleaned', async () => {
-    const s = await api('/api/settings');
-    for (const f of s.folders) {
-      await api('/api/prune?scope=' + encodeURIComponent(f.scope), { method: 'POST' });
-    }
-    await loadSettings();
-    await loadSources();
-  });
-}
-async function waitForJob(jobId, onTick = null) {
-  for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    const job = await api('/api/job/' + jobId).catch(() => null);
-    if (onTick && job) onTick(job);
-    if (!job || job.status === 'done' || job.status === 'error') return job;
-  }
-}
-
-// Indexing runs server-side; the UI stays responsive, shows live progress, and
-// refreshes Sources incrementally as files finish.
-async function pollIndexJob(jobId) {
-  if (pollingIndexJobs.has(jobId)) return;
-  pollingIndexJobs.add(jobId);
-  $('state').textContent = 'Indexing…';
-  let lastDone = 0;
-  let refreshingSources = false;
-  try {
-    const job = await waitForJob(jobId, (j) => {
-      const p = j && j.progress;
-      if (!p || !p.total) return;
-      const label = p.current ? ` (${p.current})` : '';
-      $('state').textContent = `Indexing ${p.done}/${p.total}${label}…`;
-      if (p.done > lastDone && !refreshingSources) {
-        lastDone = p.done;
-        refreshingSources = true;
-        loadSources().catch(() => null).finally(() => { refreshingSources = false; });
-      }
-    });
-    if (!job || job.status === 'error') {
-      status((job && job.error) || 'Index failed', true);
-      $('state').textContent = '';
-      return;
-    }
-    await loadSources();
-    const failed = job.result && job.result.failed ? Object.keys(job.result.failed).length : 0;
-    if (failed) {
-      $('state').textContent = 'Index updated · ' + failed +
-        (failed === 1 ? ' file skipped' : ' files skipped') + ' (see Sources)';
-      status(failed + (failed === 1 ? ' file could not be indexed' : ' files could not be indexed'), true);
-    } else {
-      $('state').textContent = 'Index updated';
-    }
-  } finally {
-    pollingIndexJobs.delete(jobId);
-  }
-}
-
-// The server opens the OS folder dialog (the browser cannot expose absolute
-// paths). Picking a folder immediately selects and indexes it.
-async function browseFolder(btn) {
-  return run(btn, '', async () => {
-    $('state').textContent = 'Select a folder in the dialog…';
-    let r;
-    try {
-      r = await api('/api/pick-folder', { method: 'POST', body: {} });
-    } finally {
-      $('state').textContent = '';
-    }
-    if (!r || !r.path) return;
-    if (await useFolder(r.path, null)) await syncIndex($('btnSync'));
-  });
-}
-
-/* --------------------------------------------------------------- wiring */
-function enableRipple(root) {
-  root.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (!btn || btn.disabled || btn.classList.contains('chip-x')) return;
-    const rect = btn.getBoundingClientRect();
-    const size = Math.max(rect.width, rect.height);
-    const span = document.createElement('span');
-    span.className = 'ripple';
-    span.style.width = span.style.height = `${size}px`;
-    span.style.left = `${e.clientX - rect.left - size / 2}px`;
-    span.style.top = `${e.clientY - rect.top - size / 2}px`;
-    btn.appendChild(span);
-    setTimeout(() => span.remove(), 520);
-  });
+    const res = await api('/api/models');
+    const items = Array.isArray(res?.models) ? res.models : [];
+    select.innerHTML =
+      `<option value="">${escapeHtml(items.length ? `Auto (${items[0].split('/').pop()})` : 'Auto')}</option>` +
+      items.map((id) => `<option value="${escapeHtml(id)}" title="${escapeHtml(id)}">${escapeHtml(id.split('/').pop() || id)}</option>`).join('');
+    selectedModel = items.includes(selectedModel) ? selectedModel : '';
+    select.value = selectedModel;
+    pref(KEYS.model, selectedModel);
+  } catch {}
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const btnSync = $('btnSync');
-  const btnAsk = $('btnAsk');
   const aq = $('aq');
+  bindModeChip('btnExternal', () => allowExternal, (on) => { allowExternal = on; pref(KEYS.ext, on ? '1' : '0'); });
+  bindModeChip('btnThinking', () => thinkingMode, (on) => { thinkingMode = on; pref(KEYS.think, on ? '1' : '0'); });
+  $('modelSelect')?.addEventListener('change', (e) => { selectedModel = e.target.value || ''; pref(KEYS.model, selectedModel); });
 
-  // Gemini-style mode chips: two visible toggles that stay in sync with the
-  // saved preference. No popup, so there is nothing to open/close incorrectly.
-  const bindModeChip = (id, get, set) => {
-    const btn = $(id);
-    if (!btn) return;
-    const render = () => {
-      const on = get();
-      btn.setAttribute('aria-pressed', String(on));
-      btn.classList.toggle('on', on);
-    };
-    render();
-    btn.addEventListener('click', () => {
-      set(!get());
-      render();
-    });
-  };
-  bindModeChip(
-    'btnExternal',
-    () => allowExternal,
-    (on) => { allowExternal = on; writePref(PREF_EXTERNAL, on); },
-  );
-  bindModeChip(
-    'btnThinking',
-    () => thinkingMode,
-    (on) => { thinkingMode = on; writePref(PREF_THINKING, on); },
-  );
-
-  $('composer').addEventListener('submit', (e) => { e.preventDefault(); send(btnAsk); });
+  $('composer').addEventListener('submit', (e) => { e.preventDefault(); send(); });
   aq.addEventListener('input', () => autoGrow(aq));
-  aq.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(btnAsk); }
-  });
+  aq.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
 
-  btnSync.addEventListener('click', () => syncIndex(btnSync));
-  $('btnSettings').addEventListener('click', openSettings);
-  $('settingsModal').addEventListener('click', (e) => {
-    if (e.target.closest('[data-close]')) { closeSettings(); return; }
-    const btn = e.target.closest('button[data-scope]');
-    if (btn) cleanScope(btn.dataset.scope, btn);
-  });
-  $('autoCleanDays').addEventListener('change', (e) => setAutoClean(e.target.value));
-  $('btnCleanAll').addEventListener('click', (e) => cleanAll(e.currentTarget));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('settingsModal').hidden) closeSettings();
-  });
-  $('btnClear').addEventListener('click', (e) => run(e.currentTarget, 'New chat', async () => {
-    const r = await api('/api/conversation/new', { method: 'POST', body: {} });
-    storeConversation(r.conversation_id);
-    $('msglist').innerHTML = '';
-    renderWorkingSet([]);
-    showEmpty();
-    await loadState();
+  $('btnBrowse').addEventListener('click', (e) => run(e.currentTarget, '', async () => {
+    $('state').textContent = 'Select a folder in the dialog…';
+    let r;
+    try { r = await api('/api/pick-folder', { method: 'POST', body: {} }); } finally { $('state').textContent = ''; }
+    if (r?.path && await useFolder(r.path, null)) await syncIndex($('btnSync'));
   }));
+  $('btnSync').addEventListener('click', (e) => { e.stopPropagation(); syncIndex(e.currentTarget); });
+  $('btnClear').addEventListener('click', (e) => run(e.currentTarget, 'New chat', startNewChat));
 
-  $('workingset').addEventListener('click', (e) => {
+  $('workingset').addEventListener('click', async (e) => {
     const btn = e.target.closest('.chip-x');
-    if (btn) unpin(btn.dataset.path);
+    if (!btn) return;
+    const remaining = workingSet.filter((p) => p !== btn.dataset.path);
+    try {
+      const r = await api('/api/working-set', { method: 'POST', body: { paths: remaining, conversation_id: conversationId } });
+      renderWorkingSet(r.active_docs || remaining);
+      status('Unpinned ' + baseName(btn.dataset.path));
+    } catch (err) { status(err.message, true); }
   });
 
-  $('sources').addEventListener('change', onSourceToggle);
-  $('btnAllSrc').addEventListener('click', (e) => run(e.currentTarget, 'All sources on', () => setAllSources(true)));
-  $('btnNoneSrc').addEventListener('click', (e) => run(e.currentTarget, 'No sources selected', () => setAllSources(false)));
+  $('sources').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type="checkbox"]');
+    if (!cb?.dataset.path) return;
+    cb.checked ? excludedSet.delete(cb.dataset.path) : excludedSet.add(cb.dataset.path);
+    updateSourceHint();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveSelectionNow, 150);
+  });
+  $('btnAllSrc').addEventListener('click', (e) => run(e.currentTarget, 'All sources on', () => { excludedSet = new Set(); renderSources(); return saveSelectionNow(); }));
+  $('btnNoneSrc').addEventListener('click', (e) => run(e.currentTarget, 'No sources selected', () => { excludedSet = new Set(allSources); renderSources(); return saveSelectionNow(); }));
 
-  let sourcesOpen = true;
-  try { sourcesOpen = localStorage.getItem(SOURCES_OPEN_KEY) !== '0'; } catch { /* private mode */ }
-  setSourcesOpen(sourcesOpen);
-  $('sourcesTool').querySelector('.tool-head').addEventListener('click', () => {
-    setSourcesOpen($('sourcesBody').hidden);
+  bindCollapsible('sourcesTool', 'sourcesBody', 'btnToggleSrc', KEYS.srcOpen, 'file list');
+  bindCollapsible('historyTool', 'historyBody', 'btnToggleHistory', KEYS.histOpen, 'chat history');
+
+  $('historyList').addEventListener('click', async (e) => {
+    const menuBtn = e.target.closest('.chat-menu-btn');
+    if (menuBtn) { e.stopPropagation(); openChatMenu(menuBtn, menuBtn.closest('.chat-item')); return; }
+    const item = e.target.closest('.chat-item');
+    if (!item || item.dataset.convId === conversationId) return;
+    closeChatMenu();
+    abortActiveAsk();
+    storeConv(item.dataset.convId);
+    await Promise.all([loadState(), loadSession()]);
+    await loadHistory();
+  });
+  $('historyList').addEventListener('scroll', closeChatMenu);
+  $('chatMenu')?.addEventListener('click', (e) => { const b = e.target.closest('.chat-menu-item'); if (b) handleChatMenuAction(b.dataset.action); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#chatMenu') && !e.target.closest('.chat-menu-btn')) closeChatMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('settingsModal').hidden = true; closeChatMenu(); } });
+
+  $('btnSettings').addEventListener('click', () => { $('settingsModal').hidden = false; loadSettings().catch((e) => status(e.message, true)); });
+  $('settingsModal').addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]')) { $('settingsModal').hidden = true; return; }
+    const btn = e.target.closest('button[data-scope]');
+    if (!btn) return;
+    const scope = btn.dataset.scope;
+    if (confirm(`Remove the search index for this folder?\n\n${scope}\n\nThe files on disk are not touched.`)) {
+      run(btn, 'Index cleaned', async () => {
+        await api('/api/prune?scope=' + encodeURIComponent(scope), { method: 'POST' });
+        await Promise.all([loadSettings(), loadSources()]);
+      });
+    }
+  });
+  $('autoCleanDays').addEventListener('change', (e) => api('/api/settings', { method: 'POST', body: { auto_clean_days: Number(e.target.value) } })
+    .then(() => loadSettings()).catch((err) => status(err.message, true)));
+  $('btnCleanAll').addEventListener('click', (e) => {
+    if (!confirm('Remove the search index for ALL indexed folders?\n\nThe files on disk are not touched.')) return;
+    run(e.currentTarget, 'All indexes cleaned', async () => {
+      const s = await api('/api/settings');
+      await Promise.all((s.folders || []).map((f) => api('/api/prune?scope=' + encodeURIComponent(f.scope), { method: 'POST' })));
+      await Promise.all([loadSettings(), loadSources()]);
+    });
   });
 
-  $('btnBrowse').addEventListener('click', (e) => browseFolder(e.currentTarget));
+  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    const skip = ['chip-x', 'mode-chip', 'chat-menu-btn', 'chat-menu-item'];
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled || skip.some((c) => btn.classList.contains(c))) return;
+      const r = btn.getBoundingClientRect(), sz = Math.max(r.width, r.height), s = document.createElement('span');
+      s.className = 'ripple';
+      s.style.width = s.style.height = `${sz}px`;
+      s.style.left = `${e.clientX - r.left - sz / 2}px`;
+      s.style.top = `${e.clientY - r.top - sz / 2}px`;
+      btn.appendChild(s);
+      s.addEventListener('animationend', () => s.remove(), { once: true });
+      setTimeout(() => s.remove(), 600);
+    });
+  }
 
-  enableRipple(document);
   (async () => {
     try {
       await ensureConversation();
       await loadState();
-      await loadSources();
-      await loadSession();
-    } catch (e) {
-      status(e.message, true);
-    }
+      await Promise.all([loadSources(), loadSession(), loadHistory(), loadModels()]);
+    } catch (e) { status(e.message, true); }
   })();
 });

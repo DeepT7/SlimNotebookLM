@@ -1,4 +1,4 @@
-# DocIntel Agent — Operational & Configuration Guide
+# LightNotebookLM — Operational & Configuration Guide
 
 > Back to [README.md](../README.md) · See also [PIPELINE.md](PIPELINE.md) and [INDEXING.md](INDEXING.md).
 

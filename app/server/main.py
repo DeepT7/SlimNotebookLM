@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import app_state, jobs
-from app.core.config import PRIMARY_DOCS_MAX
+from app.core.config import OPENROUTER_GENERATION_MODELS, PRIMARY_DOCS_MAX
 from app.core.scope import validate_folder
 from app.indexing.manager import get_manager
 from app.reasoning.streaming import stream_events
@@ -96,7 +96,7 @@ async def lifespan(_app: FastAPI):
         manager.shutdown()
 
 
-app = FastAPI(title="DocIntel", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="LightNotebookLM", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -137,6 +137,7 @@ class AskRequest(BaseModel):
     # Thinking mode: let the answer model reason before answering (slower and
     # more expensive, but better on multi-step questions).
     thinking: bool = False
+    model: Optional[str] = None
     save: bool = True
 
 
@@ -147,6 +148,11 @@ class WorkingSetRequest(BaseModel):
 
 class ClearRequest(BaseModel):
     conversation_id: Optional[str] = None
+
+
+class ConversationUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    pinned: Optional[bool] = None
 
 
 class SelectionRequest(BaseModel):
@@ -191,6 +197,13 @@ def _resolve_scope(scope: Optional[str]) -> str | None:
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True}
+
+
+@app.get("/api/models")
+def models() -> dict:
+    """Configured answering models (in default fallback order)."""
+    items = list(OPENROUTER_GENERATION_MODELS)
+    return {"models": items, "default": items[0] if items else None}
 
 
 @app.post("/api/pick-folder")
@@ -527,6 +540,7 @@ def ask(request: AskRequest) -> dict:
             notes=request.notes,
             files=plan.source_files,
             thinking=request.thinking,
+            model=request.model,
         )
     else:
         result = cap_ask(
@@ -535,6 +549,7 @@ def ask(request: AskRequest) -> dict:
             chat_history=plan.history,
             allow_external=request.allow_external,
             thinking=request.thinking,
+            model=request.model,
             doc_paths=plan.target or None,
             top_k=request.top_k,
             intent=plan.intent,
@@ -572,6 +587,7 @@ def ask_stream(request: AskRequest) -> StreamingResponse:
                 notes=request.notes,
                 files=plan.source_files,
                 thinking=request.thinking,
+                model=request.model,
                 emit=emit,
             )
         else:
@@ -581,6 +597,7 @@ def ask_stream(request: AskRequest) -> StreamingResponse:
                 chat_history=plan.history,
                 allow_external=request.allow_external,
                 thinking=request.thinking,
+                model=request.model,
                 doc_paths=plan.target or None,
                 top_k=request.top_k,
                 intent=plan.intent,
@@ -656,8 +673,29 @@ def conversation_new() -> dict:
 
 @app.get("/api/conversations")
 def conversations() -> list[dict]:
-    """Recent conversations (id, message count, last update)."""
+    """Recent conversations (id, title, message count, last update)."""
     return app_state.list_conversations()
+
+
+@app.patch("/api/conversation/{conversation_id}")
+def conversation_update(conversation_id: str, request: ConversationUpdateRequest) -> dict:
+    """Rename or pin/unpin one conversation."""
+    updated = app_state.update_conversation(
+        conversation_id,
+        title=request.title,
+        pinned=request.pinned,
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="conversation not found")
+    return updated
+
+
+@app.delete("/api/conversation/{conversation_id}")
+def conversation_delete(conversation_id: str) -> dict:
+    """Delete one conversation by id."""
+    if not app_state.delete_conversation(conversation_id):
+        raise HTTPException(status_code=404, detail="conversation not found")
+    return {"deleted": True, "conversation_id": conversation_id}
 
 
 # Working set: the documents (papers) the conversation is about

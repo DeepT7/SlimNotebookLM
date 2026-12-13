@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "DocIntel API (uvicorn)",
+      "name": "LightNotebookLM API (uvicorn)",
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",

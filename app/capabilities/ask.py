@@ -10,7 +10,7 @@ from app.core.config import (
 from app.core.prompts import NO_CONTEXT_SYSTEM, build_no_context_prompt
 from app.core.scope import normalize_root
 from app.reasoning.formatting import format_history
-from app.reasoning.generation import _generate
+from app.reasoning.generation import _generate, resolve_generation_models
 from app.reasoning.rag_graph import run_rag
 
 
@@ -20,6 +20,7 @@ def ask(
     chat_history: list[dict] | None = None,
     allow_external: bool = False,
     thinking: bool = False,
+    model: str | None = None,
     doc_paths: list[str] | None = None,
     top_k: int | None = None,
     intent: str | None = None,
@@ -53,6 +54,7 @@ def ask(
         top_k=top_k or ASK_TOP_K,
         allow_external=allow_external,
         thinking=thinking,
+        model=model,
         intent=intent,
         queries=queries,
         emit=emit,
@@ -77,6 +79,7 @@ def answer_without_context(
     notes: list[str] | None = None,
     files: list[str] | None = None,
     thinking: bool = False,
+    model: str | None = None,
     emit=None,
 ) -> dict:
     """Answer in "No-Context / Notes Only" mode (every source switched off).
@@ -106,6 +109,7 @@ def answer_without_context(
     files_text = "\n".join(f"- {Path(path).name}" for path in file_list)
     if emit is not None:
         emit("status", {"message": "Writing the answer…"})
+    models = resolve_generation_models(model)
     answer = _generate(
         build_no_context_prompt(
             query,
@@ -114,6 +118,7 @@ def answer_without_context(
             len(file_list),
             notes_text,
         ),
+        models=models,
         system=NO_CONTEXT_SYSTEM,
         max_tokens=MAX_TOKENS["no_context_thinking" if thinking else "no_context"],
         thinking=thinking,

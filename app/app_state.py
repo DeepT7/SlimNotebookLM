@@ -25,6 +25,8 @@ _LOCK = threading.RLock()
 
 def _new_conversation() -> dict:
     return {
+        "title": "",
+        "pinned": False,
         "messages": [],
         "active_docs": [],
         "primary_docs": [],
@@ -113,10 +115,12 @@ def _mutate(fn):
 
 
 def _evict(conversations: dict, keep: str) -> None:
-    """Keep ``keep`` + the default chat + the most recently updated ones."""
+    """Keep ``keep`` + the default chat + pinned + the most recently updated ones."""
     if len(conversations) <= MAX_CONVERSATIONS:
         return
-    protected = {keep, DEFAULT_CONVERSATION}
+    protected = {keep, DEFAULT_CONVERSATION} | {
+        cid for cid, conv in conversations.items() if isinstance(conv, dict) and conv.get("pinned")
+    }
     ordered = sorted(
         conversations.items(),
         key=lambda item: item[1].get("updated_at", 0),
@@ -210,17 +214,83 @@ def new_conversation() -> str:
     return _mutate(apply)
 
 
+def _conversation_title(conv: dict) -> str:
+    """Custom title if set, else short preview derived from the first user message."""
+    custom = " ".join(str(conv.get("title") or "").split())
+    if custom:
+        return custom
+    for msg in conv.get("messages", []):
+        if msg.get("role") == "user":
+            text = " ".join(str(msg.get("content") or "").split())
+            if text:
+                return text[:60] + ("…" if len(text) > 60 else "")
+    return "New chat"
+
+
 def list_conversations() -> list[dict]:
     state = load()
     items = [
         {
             "conversation_id": conv_id,
+            "title": _conversation_title(conv),
+            "pinned": bool(conv.get("pinned", False)),
             "messages": len(conv.get("messages", [])),
             "updated_at": conv.get("updated_at"),
         }
         for conv_id, conv in state.get("conversations", {}).items()
     ]
-    return sorted(items, key=lambda item: item.get("updated_at") or 0, reverse=True)
+    return sorted(
+        items,
+        key=lambda item: (bool(item.get("pinned")), item.get("updated_at") or 0),
+        reverse=True,
+    )
+
+
+def update_conversation(
+    conversation_id: str,
+    *,
+    title: str | None = None,
+    pinned: bool | None = None,
+) -> dict | None:
+    """Update a conversation's custom title and/or pinned state."""
+    if not conversation_id:
+        return None
+
+    def apply(state: dict) -> dict | None:
+        conversations = state.get("conversations")
+        if not isinstance(conversations, dict) or conversation_id not in conversations:
+            return None
+        conv = conversations[conversation_id]
+        if not isinstance(conv, dict):
+            return None
+        if title is not None:
+            conv["title"] = " ".join(str(title).split())[:120]
+        if pinned is not None:
+            conv["pinned"] = bool(pinned)
+        return {
+            "conversation_id": conversation_id,
+            "title": _conversation_title(conv),
+            "pinned": bool(conv.get("pinned", False)),
+            "messages": len(conv.get("messages", [])),
+            "updated_at": conv.get("updated_at"),
+        }
+
+    return _mutate(apply)
+
+
+def delete_conversation(conversation_id: str) -> bool:
+    """Remove a conversation by id; return True if it existed."""
+    if not conversation_id:
+        return False
+
+    def apply(state: dict) -> bool:
+        conversations = state.get("conversations")
+        if not isinstance(conversations, dict) or conversation_id not in conversations:
+            return False
+        conversations.pop(conversation_id, None)
+        return True
+
+    return _mutate(apply)
 
 
 def _read_conversation(conversation_id: str) -> dict:

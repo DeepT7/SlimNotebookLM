@@ -1,4 +1,4 @@
-# DocIntel Agent
+# LightNotebookLM
 
 A local-first document intelligence RAG agent for **PDF, DOCX, PPTX, HTML, Markdown, and text** files. It normalizes every document into canonical Markdown, indexes context-rich chunks and lightweight asset stubs into an embedded Qdrant store, and answers questions through a LangGraph agent via a **FastAPI Web UI** or **Rich CLI**.
 

@@ -36,15 +36,26 @@ Do not invent specific APIs, parameters, or behaviors that are not grounded in t
 retrieved context.
 __TOOL_POLICY__"""
 
+_MISSING_CONTEXT_DEFAULT = """- If the retrieved context is empty, or does not contain what the question asks for,
+  say so plainly and first. Example: "The selected documents do not appear to
+  contain this information." Then, if it helps, add a clearly separated answer from
+  general knowledge."""
+
+_MISSING_CONTEXT_WITH_WEB = """- Web search is explicitly enabled by the user for this turn. If the
+  retrieved context is empty, or does not directly answer what the question asks for
+  (for example, it only mentions a related term in passing without defining or
+  explaining it), you MUST call the advertised web-search tool FIRST in this turn before writing a
+  final answer. Do NOT skip web search to answer from general knowledge, and do
+  NOT offer to search the web later — run the web-search tool now. Only after calling
+  the web-search tool should you write the final answer, clearly stating what the local
+  documents say vs. what the web results show (citing URLs)."""
+
 # Shared so a rule is edited in one place and cannot drift between variants.
 _EVIDENCE_SHARED = """- If the user message carries an <available_documents> list, its file names are
   metadata: you may list them, count them, and compare their names or extensions.
   They are NOT evidence of content. Never describe, summarize, or answer what a
   file contains from the list alone.
-- If the retrieved context is empty, or does not contain what the question asks for,
-  say so plainly and first. Example: "The selected documents do not appear to
-  contain this information." Then, if it helps, add a clearly separated answer from
-  general knowledge.
+__MISSING_CONTEXT__
 - Never imply you read, opened, or searched a document that is not in the evidence
   available to you. Never invent file names, section titles, page numbers, table
   rows, or source numbers.
@@ -57,8 +68,9 @@ _EVIDENCE_OPENING_CONTEXT_ONLY = """The retrieved context is the ONLY document e
   way to read the user's files in this turn."""
 
 _EVIDENCE_OPENING_WITH_TOOLS = """The retrieved context plus any tool results are the ONLY document evidence
-  available. Before claiming a document lacks something, use an available tool when
-  it could settle that."""
+  available. Before claiming the documents lack something or falling back to
+  general knowledge, use an available tool (including a web-search tool when advertised)
+  if it can settle the question."""
 
 # No tools advertised: the context is the only evidence available.
 _EVIDENCE_CONTEXT_ONLY = f"""Local-first honesty:
@@ -79,10 +91,13 @@ Tools:
 - When the context lacks needed evidence and an advertised tool can fetch or inspect
   it, call that tool directly in this turn — do not ask the user for permission or
   offer to run it later.
-- When the question asks for current, real-world, or external information beyond
-  what the local documents cover, check the advertised tools for a web-search tool
-  and call it before falling back to general knowledge; if no web-search tool is
-  advertised, do not claim you can search the web.
+- When the local documents do not directly answer the question — whether it asks
+  for definitions, concepts, technical explanations, comparisons, or current
+  real-world facts — and a web-search tool is advertised, call it
+  BEFORE falling back to general knowledge. The user explicitly enabled web search
+  for this turn; prefer grounded web results (with URLs) over ungrounded general
+  knowledge. If no web-search tool is advertised, do not claim you can search the
+  web.
 - A table in the context may be truncated: its text says rows are missing and names
   the table id (asset_id). A table id also appears in the Document Card manifest
   when a table exists but was not retrieved. Fetch the full table with the table
@@ -121,19 +136,25 @@ User question:
 __QUERY__"""
 
 
-def build_answer_system(*, with_tools: bool) -> str:
+def build_answer_system(*, with_tools: bool, allow_external: bool = False) -> str:
     """System message for the answer turn: static rules only.
 
     Two variants, chosen by whether any tool is advertised; both share
-    ``_EVIDENCE_SHARED`` and differ only in their opening claim.
+    ``_EVIDENCE_SHARED`` and differ in their opening claim and missing-context
+    rule when ``allow_external`` is enabled.
     """
     evidence = _EVIDENCE_WITH_TOOLS if with_tools else _EVIDENCE_CONTEXT_ONLY
     opening = (
         _EVIDENCE_OPENING_WITH_TOOLS if with_tools else _EVIDENCE_OPENING_CONTEXT_ONLY
     )
+    missing_context = (
+        _MISSING_CONTEXT_WITH_WEB
+        if (with_tools and allow_external)
+        else _MISSING_CONTEXT_DEFAULT
+    )
     return _fill(
         _ANSWER_CORE,
-        evidence=_block(_fill(evidence, opening=opening)),
+        evidence=_block(_fill(evidence, opening=opening, missing_context=missing_context)),
         tool_policy=_TOOL_POLICY if with_tools else "",
     ).strip()
 

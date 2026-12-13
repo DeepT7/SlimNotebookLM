@@ -49,6 +49,7 @@ def run_rag(
     top_k: int | None = None,
     allow_external: bool = True,
     thinking: bool = False,
+    model: str | None = None,
     intent: str | None = None,
     queries: list[str] | None = None,
     emit=None,
@@ -72,6 +73,7 @@ def run_rag(
                     "top_k": top_k,
                     "allow_external": allow_external,
                     "thinking": thinking,
+                    "model": model,
                     "intent": intent,
                     "queries": queries or [],
                 }

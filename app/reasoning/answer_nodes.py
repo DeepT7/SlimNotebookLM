@@ -22,6 +22,7 @@ from app.reasoning.generation import (
     _generate,
     _generate_with_tools,
     _text_tool_call,
+    resolve_generation_models,
 )
 from app.reasoning.streaming import emit_status
 from app.retrieval.retrieve import section_chunks
@@ -277,11 +278,13 @@ def generate_answer(
     context: str,
     thinking: bool = False,
     available_documents: list[str] | None = None,
+    models: list[str] | None = None,
 ) -> str:
     """Plain-generation answer path used when tool calling is disabled or falls back."""
     task = "answer_thinking" if thinking else "answer"
     return _generate(
         build_answer_prompt(query, context, available_documents),
+        models=models,
         max_tokens=MAX_TOKENS[task],
         thinking=thinking,
     )
@@ -303,6 +306,11 @@ def answer_node(state: RAGState) -> dict:
     context = format_context(sources)
     available_documents = _available_documents(state)
     thinking = state.get("thinking", False)
+    answer_max_tokens = (
+        MAX_TOKENS["answer_thinking"] if thinking else MAX_TOKENS["answer"]
+    )
+    models = resolve_generation_models(state.get("model"))
+    model_kwargs = {"models": models} if models else {}
 
     answer = ""
     tool_calls_used = 0
@@ -314,12 +322,22 @@ def answer_node(state: RAGState) -> dict:
             ctx = _tool_context(state)
             # Static rules in ``system``, data in ``user``; keep the prefix stable for caching.
             messages: list[dict] = [
-                {"role": "system", "content": build_answer_system(with_tools=True)},
+                {
+                    "role": "system",
+                    "content": build_answer_system(
+                        with_tools=True,
+                        allow_external=bool(state.get("allow_external", False)),
+                    ),
+                },
                 {"role": "user", "content": build_answer_user(query, context, available_documents)},
             ]
             for _round in range(TOOL_LOOP_MAX_ROUNDS):
                 result = _generate_with_tools(
-                    messages, tools, max_tokens=MAX_TOKENS["answer"], thinking=thinking
+                    messages,
+                    tools,
+                    max_tokens=answer_max_tokens,
+                    thinking=thinking,
+                    **model_kwargs,
                 )
                 if not result.get("ok"):
                     # Provider lacks tool support or returned unusable JSON.
@@ -372,9 +390,10 @@ def answer_node(state: RAGState) -> dict:
                 final = _generate_with_tools(
                     messages,
                     tools,
-                    max_tokens=MAX_TOKENS["answer"],
+                    max_tokens=answer_max_tokens,
                     thinking=thinking,
                     tool_choice="none",
+                    **model_kwargs,
                 )
                 if final.get("ok"):
                     answer = str(final.get("content") or "").strip()
@@ -389,6 +408,7 @@ def answer_node(state: RAGState) -> dict:
             context,
             thinking=thinking,
             available_documents=available_documents,
+            **model_kwargs,
         )
     update_current_span(
         output=answer,

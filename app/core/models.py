@@ -45,6 +45,8 @@ class RAGState(TypedDict):
     allow_external: NotRequired[bool]
     # Ask the model to reason before answering.
     thinking: NotRequired[bool]
+    # Optional preferred answering model id (put first in the fallback chain).
+    model: NotRequired[str | None]
     chat_history: NotRequired[list[dict]]
     intent: NotRequired[str]  # "chat" (small talk / meta) or "question"
     standalone_query: NotRequired[str]

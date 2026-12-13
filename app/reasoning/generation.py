@@ -230,6 +230,14 @@ def _generate(
     )
 
 
+def resolve_generation_models(preferred: str | None) -> list[str] | None:
+    """Order ``OPENROUTER_GENERATION_MODELS`` with ``preferred`` first, or ``None`` for auto."""
+    choice = (preferred or "").strip()
+    if not choice or choice.lower() == "auto":
+        return None
+    return [choice, *[m for m in OPENROUTER_GENERATION_MODELS if m != choice]]
+
+
 # Status codes meaning "this provider/model cannot use tools"; caller falls back to plain generation.
 _TOOL_UNSUPPORTED_STATUS = {400, 404, 405, 422, 501}
 

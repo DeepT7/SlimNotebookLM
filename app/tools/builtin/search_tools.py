@@ -110,9 +110,10 @@ def _fit_json_budget(outcome: dict, max_chars: int = _MAX_OUTPUT_CHARS) -> dict:
 @register_tool(
     "web_search",
     description=(
-        "Search the public web for current information when the documents do not "
-        "cover the question. Returns JSON with ok, error, and a results list of "
-        "titled snippets and source URLs."
+        "Search the public web when the local documents do not directly answer "
+        "the question (including definitions, technical concepts, or current facts). "
+        "Returns JSON with ok, error, and a results list of titled snippets and "
+        "source URLs."
     ),
     args_schema=WebSearchArgs,
     max_output_chars=_MAX_OUTPUT_CHARS,

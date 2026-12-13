@@ -111,9 +111,9 @@ class TokenSettings(ConfigGroup):
     ``as_dict()`` preserves the historical ``MAX_TOKENS["answer"]`` access pattern.
     """
 
-    answer: int = 700
+    answer: int = 2048
     # Thinking mode needs a larger budget: hidden reasoning shares the completion.
-    answer_thinking: int = 2000
+    answer_thinking: int = 4096
     no_context: int = 1200
     no_context_thinking: int = 2200
     chat_node: int = 200

@@ -1,6 +1,6 @@
 # Incremental indexing & file watching
 
-How DocIntel keeps a folder indexed without loading the corpus into RAM and
+How LightNotebookLM keeps a folder indexed without loading the corpus into RAM and
 without re-embedding files that did not change.
 
 The subsystem lives in `app/indexing/` and plugs into the existing ingestion
