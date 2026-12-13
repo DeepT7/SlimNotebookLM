@@ -1,0 +1,6 @@
+{
+  "id": "glossary",
+  "name": "Domain Glossary",
+  "description": "Alphabetized Markdown list of key terms, acronyms, and definitions grounded in the document.",
+  "prompt": "Extract an alphabetized glossary of key domain terms, acronyms, and concepts defined or used in \"{title}\" in the document's own language. Format as a Markdown list where each entry has the bold term/acronym followed by a concise definition grounded in the document."
+}

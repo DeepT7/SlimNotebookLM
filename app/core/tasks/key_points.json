@@ -1,0 +1,6 @@
+{
+  "id": "key_points",
+  "name": "Key Points & Findings",
+  "description": "Concise bulleted list of main claims, decisions, and quantitative findings.",
+  "prompt": "Extract the most important takeaways, core claims, decisions, and quantitative findings from \"{title}\" in the document's own language. Present them as concise Markdown bullets and preserve exact numbers, metrics, and technical terms."
+}

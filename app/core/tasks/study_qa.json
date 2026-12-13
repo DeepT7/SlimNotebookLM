@@ -1,0 +1,6 @@
+{
+  "id": "study_qa",
+  "name": "Study Questions & Answers",
+  "description": "8–12 focused review questions with concise, grounded answers.",
+  "prompt": "Based strictly on \"{title}\", create 8 to 12 focused study/review questions with concise, accurate answers (flashcard style) in the document's own language. Include key concepts, numbers, and relationships. Format each item in Markdown with bold Question and Answer."
+}

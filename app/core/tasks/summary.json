@@ -1,0 +1,6 @@
+{
+  "id": "summary",
+  "name": "Document Summary",
+  "description": "Structured Markdown summary preserving numbers, proper nouns, and technical terms.",
+  "prompt": "Summarize the document \"{title}\" in the document's own language. Preserve key numbers, proper nouns, and technical terms. Format the output with clear Markdown headings and bullet points."
+}

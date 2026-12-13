@@ -25,7 +25,7 @@ Mọi bề mặt **chia sẻ một lõi**: cùng scope (folder), index Qdrant, l
 | **API-first**: UI là client | FastAPI `app/server/main.py`; `/` trả trang web Main | ✅ |
 | **Insight**: summary per source, tái dùng | `capabilities/insights.py` (map-reduce + cache theo hash) | ✅ |
 | **Async-first**: job nền + status | `app/jobs.py`; `POST` trả `job_id`, `GET` poll | ✅ |
-| **Transformation-as-data** (task = prompt config) | dự kiến `capabilities/tasks.py` | ⏳ |
+| **Transformation-as-data** (task = prompt config) | `capabilities/tasks.py` + `core/tasks/*.json` + `/api/tasks*` | ✅ |
 | **Provider abstraction** (Esperanto) | dự kiến `app/core/llm.py` | ⏳ |
 | **MCP** (agent dùng hệ thống) | dự kiến, xa | ⏳ |
 

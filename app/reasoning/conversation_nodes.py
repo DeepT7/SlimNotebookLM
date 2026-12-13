@@ -24,7 +24,11 @@ def chat_node(state: RAGState) -> dict:
     """Reply to greetings/meta without touching the index."""
     query = state["query"]
     history = state.get("chat_history", []) or []
-    prompt = build_chat_prompt(query, format_history(history))
+    prompt = build_chat_prompt(
+        query,
+        format_history(history),
+        allow_external=bool(state.get("allow_external", False)),
+    )
     answer = _generate(prompt, max_tokens=MAX_TOKENS["chat_node"])
     update_current_span(output=answer, intent="chat")
     return {"context": "", "answer": answer, "sources": [], "intent": "chat"}

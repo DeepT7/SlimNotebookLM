@@ -5,6 +5,7 @@ from ._render import _fill
 # --------------------------------------------------------------------------- #
 # Small talk / meta (no retrieval)
 CHAT_PROMPT = """You are a friendly assistant for a local document workspace.
+__CAPABILITIES__
 The user sent a short social or meta message (a greeting, acknowledgement, thanks,
 or a question about you / how to use you). Reply briefly in the user's language.
 Do NOT invent facts about their documents and do NOT use any retrieved content.
@@ -18,8 +19,21 @@ User: __QUERY__
 Reply:"""
 
 
-def build_chat_prompt(query: str, history_text: str) -> str:
-    return _fill(CHAT_PROMPT, query=query, history=history_text or "(none)")
+def build_chat_prompt(
+    query: str, history_text: str, *, allow_external: bool = False
+) -> str:
+    capabilities = (
+        "External web search is currently enabled for questions that need information "
+        "beyond the local folder."
+        if allow_external
+        else "External web search is currently disabled; you can only search the local folder."
+    )
+    return _fill(
+        CHAT_PROMPT,
+        capabilities=capabilities,
+        query=query,
+        history=history_text or "(none)",
+    )
 
 
 # --------------------------------------------------------------------------- #

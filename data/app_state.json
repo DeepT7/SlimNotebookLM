@@ -1,6 +1,7 @@
 {
-  "scope": "/mnt/f/LLM/DocIntel_Agent/data/docs",
+  "scope": "/mnt/f/llm/docintel_agent/data/docs",
   "recent": [
+    "/mnt/f/llm/docintel_agent/data/docs",
     "/mnt/f/LLM/DocIntel_Agent/data/docs",
     "/tmp/tmpbdwfnnc2",
     "/mnt/f/LLM/learning/papers",
@@ -16,34 +17,9 @@
   "conversations": {
     "default": {
       "messages": [],
-      "active_docs": [
-        "2312.10997v5.pdf",
-        "NETFLIX_2015_10K.pdf",
-        "guojixueshengshenghuozhinanyingwen9.1.pdf",
-        "52b3137455e7ca4df65021a200aef724.pdf",
-        "PG_2020.03.09_US-Germany_FINAL.pdf",
-        "NUS-Business-School-BBA-Brochure-2024.pdf",
-        "2401.18059v1.pdf",
-        "NIKE_2021_10K.pdf",
-        "honor_watch_gs_pro.pdf",
-        "c31e6580d0175ab3f9d99d1ff0bfa000.pdf",
-        "PG_2020.05.21_International-Cooperation-COVID_FINAL.pdf",
-        "NYU_graduate.pdf",
-        "a5879805d70c854ea4361e43a84e3bb2.pdf",
-        "2405.09818v1.pdf",
-        "afe620b9beac86c1027b96d31d396407.pdf",
-        "mmdetection-readthedocs-io-en-v2.18.0.pdf",
-        "PG_2021.03.04_US-Views-on-China_FINAL.pdf",
-        "PWC_opportunity_of_lifetime.pdf",
-        "e639029d16094ea71d964e2fb953952b.pdf",
-        "a4f3ced0696009fec3179f493e4f28c4.pdf"
-      ],
-      "primary_docs": [
-        "e639029d16094ea71d964e2fb953952b.pdf"
-      ],
-      "last_used_docs": [
-        "e639029d16094ea71d964e2fb953952b.pdf"
-      ],
+      "active_docs": [],
+      "primary_docs": [],
+      "last_used_docs": [],
       "updated_at": 1797097994.6507509
     },
     "99a30fa57bf148489194f9b3e430ef6c": {
@@ -198,11 +174,89 @@
       "updated_at": 1795269208.7372665
     },
     "9a4150cbc2cc42cc9549575ce60607f5": {
-      "messages": [],
-      "active_docs": [],
-      "primary_docs": [],
+      "messages": [
+        {
+          "role": "user",
+          "content": "nội dung của file 2312.100997v5 là gì"
+        },
+        {
+          "role": "assistant",
+          "content": "The file name in your question (\"2312.100997v5\") appears to have an extra digit — the document in your folder is **2312.10997v5.pdf**. Based on the retrieved context, here is what it is:\n\n**It is the survey paper \"Retrieval-Augmented Generation for Large Language Models: A Survey\"** by Yunfan Gao, Yun Xiong, Xinyu Gao, Kangxiang Jia, Jinliu Pan, Yuxi Bi, Yi Dai, Jiawei Sun, Meng Wang, and Haofen Wang (Tongji University / Fudan University) [Source 11].\n\nPer its abstract, the paper:\n- Notes that LLMs face challenges such as **hallucination, outdated knowledge, and non-transparent, untraceable reasoning processes**, and presents RAG as a promising solution by incorporating knowledge from external databases [Source 12].\n- Offers a detailed examination of the progression of RAG paradigms: **Naive RAG, Advanced RAG, and Modular RAG** [Source 12].\n- Scrutinizes the tripartite foundation of RAG frameworks: **retrieval, generation, and augmentation** techniques, highlighting state-of-the-art technologies for each [Source 12].\n- Introduces an up-to-date **evaluation framework and benchmark**, and closes by outlining current challenges and prospective research directions [Source 12].\n- Index terms: large language model, retrieval-augmented generation, natural language processing, information retrieval [Source 10].\n\nStructural details visible in the retrieved fragments:\n- Fig. 1 is a \"Technology tree of RAG research,\" covering pre-training, fine-tuning, and inference stages [Source 2]; Fig. 2 illustrates the RAG process for question answering in 3 steps (indexing, retrieval, generation) [Source 3]; Fig. 3 compares the three RAG paradigms [Source 4]; Fig. 5 covers retrieval augmentation processes (iterative, recursive, etc.) [Source 5]; Fig. 6 summarizes the RAG ecosystem [Source 13].\n- Section \"B. Indexing Optimization\" discusses chunking strategies (e.g., fixed token splits of 100/256/512, recursive splits, sliding window, Small2Big), metadata attachments (page number, file name, author, category, timestamp; Reverse HyDE), structural indexes, hierarchical index structures, and knowledge-graph indexes (e.g., KGP) [Source 7][Source 8][Source 6][Source 9].\n\nCaveat: the retrieved context contains only fragments of this document (the abstract, metadata, some figures, and part of the indexing section), so this is not a full section-by-section summary. If you want a complete overview, I can pull a whole-document summary."
+        },
+        {
+          "role": "user",
+          "content": "đâu là phương pháp họ thấy hiệu quả nhất"
+        },
+        {
+          "role": "assistant",
+          "content": "Theo nội dung hiện có, tôi **không tìm thấy** câu trả lời trực tiếp: bài khảo sát không dùng ngôn ngữ \"phương pháp hiệu quả nhất\" để xếp hạng một phương pháp duy nhất, ít nhất là trong các đoạn đã truy xuất.\n\nNhững gì bằng chứng hỗ trợ:\n\n- Bài khảo sát trình bày sự tiến hoá của RAG qua **ba paradigm: Naive RAG, Advanced RAG và Modular RAG**, và phân tích các thành phần \"Retrieval\", \"Generation\", \"Augmentation\" [Source 3], [Source 14]. Đây là mô tả mang tính phân loại/lịch sử, không phải bảng xếp hạng hiệu năng.\n- Bài cũng nêu rằng mục tiêu là \"assess the strengths and weaknesses of various approaches in their respective contexts\" — tức là đánh giá điểm mạnh/yếu theo từng bối cảnh, chứ không tuyên bố một phương pháp tốt nhất chung [Source 13].\n- Về phần đánh giá, phần tóm tắt đóng góp nói bài bao phủ \"26 tasks, nearly 50 datasets\", các benchmark và công cụ đánh giá [Source 10]. Tuy nhiên chi tiết so sánh hiệu năng giữa các phương pháp không có trong các đoạn truy xuất được.\n\nHai lưu ý về giới hạn bằng chứng:\n- Các đoạn tôi thấy chủ yếu là trang bìa, abstract, phần giới thiệu và danh mục tài liệu tham khảo (và phần REFERENCES còn bị cắt, mới hiển thị 5/7 chunks) [Source 9]. Các mục như III. RETRIEVAL, VI. Evaluation chỉ xuất hiện ở dạng mở đầu rất ngắn [Source 4], [Source 10].\n- Vì vậy, tôi chưa thể khẳng định bài báo \"không có\" phần so sánh nào; chỉ có thể nói rằng nó không nằm trong ngữ cảnh tôi đã đọc. Nếu bạn muốn, tôi có thể đọc trực tiếp các mục liên quan (ví dụ phần Evaluation/Experiments) trong 2312.10997v5.pdf để tìm xem có bảng so sánh hay kết luận \"best-performing\" nào không.\n\nNếu bạn đang tìm \"phương pháp được khuyến nghị nhất\" theo nghĩa thực tiễn (dựa trên hiểu biết chung, **không** phải trích từ bài báo): các khảo sát RAG thường cho rằng **Modular RAG** (kết hợp nhiều module retrieval/augmentation, ví dụ hybrid retrieval + reranking + query rewriting) thường linh hoạt và cho kết quả tốt"
+        },
+        {
+          "role": "user",
+          "content": "được"
+        },
+        {
+          "role": "assistant",
+          "content": "I don't have a question to work with here — your message just says \"được\" (Vietnamese for \"okay\"/\"that works\"), which doesn't specify what you'd like me to find or answer.\n\nCould you let me know what you'd like to know? For example:\n\n- A summary of a document (e.g. one of the PDFs in your folder)\n- A specific fact, figure, table, or section from one of them\n- A comparison across several documents\n\nOnce you tell me the topic or the document, I'll look it up in the retrieved content and answer with citations to the specific sources."
+        },
+        {
+          "role": "user",
+          "content": "ko ý tôi là tôi đồng ý cho bạn làm các bước bạn đề xuất"
+        },
+        {
+          "role": "assistant",
+          "content": "Đã đọc trực tiếp các mục Evaluation (VI. TASK AND EVALUATION, gồm _A. Downstream Task_, _B. Evaluation Target_, _C. Evaluation Aspects_, _D. Evaluation Benchmarks and Tools_) và phần Discussion/Conclusion của **2312.10997v5.pdf**. Kết luận ngắn gọn: **không có bảng so sánh hiệu năng giữa các phương pháp RAG và cũng không có kết luận nào nêu \"phương pháp RAG hiệu quả nhất\"**.\n\nNhững gì tài liệu thực sự có trong các mục này:\n\n1. **Mục đích của chương đánh giá**: \"The primary objective of this evaluation is to comprehend and optimize the performance of RAG models across diverse application scenarios. This chapter will mainly introduce the main downstream tasks of RAG, datasets, and how to evaluate RAG systems.\" — tức chương này trình bày *cách đánh giá*, không xếp hạng phương pháp [Source 1].\n\n2. **Hai mục tiêu đánh giá**: *Retrieval Quality* (dùng Hit Rate, MRR, NDCG [161], [162]) và *Generation Quality* (faithfulness, relevance, non-harmfulness với nội dung không nhãn; độ chính xác với nội dung có nhãn) — mục _B. Evaluation Target_ [Source 2 trong ngữ cảnh mục x1.x22].\n\n3. **Ba quality scores + bốn ability** (mục _C. Evaluation Aspects_):\n   - Quality scores: context relevance, answer faithfulness, answer relevance.\n   - Abilities: noise robustness, negative rejection, information integration, counterfactual robustness.\n   - Phân vai: \"Context relevance and noise robustness are important for evaluating the quality of retrieval, while answer faithfulness, answer relevance, negative rejection, information integration, and counterfactual robustness are important for evaluating the quality of generation.\" [Source 3], [Source 4], [Source 5]\n\n4. **Các bảng có trong tài liệu — đều KHÔNG phải bảng so sánh phương pháp**:\n   - **Table II — \"DOWNSTREAM TASKS AND DATASETS OF RAG\"**: liệt kê Task / Sub Task / Dataset / Meth(ods), ví dụ QA single-hop với Natural Questions, TriviaQA, SQuAD, WebQ, PopQA, MS MARCO; multi-hop với HotpotQA, 2WikiMultiHopQA, MuSiQue; long-form QA với ELI5, NarrativeQA, ASQA; v.v. Đây là bảng *nhiệm vụ và bộ dữ liệu* kèm số tham chiếu, không có cột điểm số [Source 6].\n   - **Table III — \"SUMMARY OF METRICS APPLICABLE FOR EVALUATION ASPECTS OF RAG\"**: ánh xạ metric (Accuracy, EM, Recall, Precision, R-Rate, Cosine Similarity, Hit Rate, MRR, NDCG, BLEU, ROUGE/ROUGE-L) với các evaluation"
+        },
+        {
+          "role": "user",
+          "content": "nó có đề cập đến việc hybrid search là gì ko"
+        },
+        {
+          "role": "assistant",
+          "content": "Theo ngữ cảnh truy xuất được, bài khảo sát có nhắc đến \"hybrid\" trong hai ngữ cảnh khác nhau, nhưng **không định nghĩa rõ ràng thuật ngữ \"hybrid search\"** như một khái niệm riêng. Cần phân biệt:\n\n**1. Hybrid retrieval (trong phần Modular RAG)** — đây là chỗ gần nhất với \"hybrid search\":\n- \"Hybrid retrieval strategies integrate keyword, semantic, and vector searches to cater to diverse queries\" [Source 1] — tức là chiến lược truy xuất kết hợp tìm kiếm theo từ khóa (keyword), theo ngữ nghĩa (semantic) và theo vector để đáp ứng các truy vấn đa dạng.\n- Cùng đoạn này cũng nhắc đến việc dùng sub-queries và hypothetical document embeddings (HyDE) để cải thiện độ liên quan của truy xuất [Source 1].\n\n**2. Hybrid Approaches (tên một mục, và cả một mục phụ \"C. Hybrid Approaches\")** — nhưng theo các đoạn trích, nội dung mục này nói về việc **kết hợp RAG với fine-tuning** (\"Combining RAG with fine-tuning is emerging as a leading strategy... whether sequential, alternating, or through end-to-end joint training\") [Source 12], chứ không phải về hybrid search.\n\n**3. Hybrid routing (Query Optimization)** — \"a hybrid routing approach can also be employed, combining both semantic and metadata-based methods for enhanced query routing\" [Source 14], tức là kết hợp định tuyến theo ngữ nghĩa và theo metadata — cũng không phải hybrid search.\n\nLưu ý về mức độ chắc chắn: các đoạn trên chỉ là các đoạn trích khớp với câu hỏi, không phải toàn văn tài liệu. Nếu bạn muốn chắc chắn rằng bài khảo sát không có một định nghĩa riêng cho \"hybrid search\" ở phần khác (ví dụ phần Retrieval/Advanced RAG), tôi có thể đọc kỹ toàn bộ mục Modular RAG và mục Query Optimization, hoặc tìm cụm từ chính xác trong file."
+        },
+        {
+          "role": "user",
+          "content": "okay"
+        },
+        {
+          "role": "assistant",
+          "content": "Okay! Khi nào cần tra thêm gì trong folder, cứ nhắn mình nhé."
+        },
+        {
+          "role": "user",
+          "content": "ukm tôi muốn hỏi về query optimization, có những kỹ thuật gì"
+        },
+        {
+          "role": "assistant",
+          "content": "# Mục \"C. Query Optimization\" trong 2312.10997v5.pdf\n\n**Vấn đề đặt ra:** Naive RAG dựa trực tiếp vào query gốc của người dùng để truy xuất; việc đặt câu hỏi chính xác rất khó, query kém sẽ dẫn đến hiệu quả truy xuất thấp. Vấn đề khác là độ mơ hồ của ngôn ngữ — LLM thường gặp khó với thuật ngữ chuyên ngành hoặc từ viết tắt đa nghĩa, ví dụ không phân biệt được \"LLM\" là *large language model* hay *Master of Laws* trong ngữ cảnh pháp lý [Source: read_section x1.x10].\n\nBài khảo sát chia thành **3 nhóm kỹ thuật**:\n\n## 1) Query Expansion\n- **Multi-Query:** dùng prompt engineering để LLM mở rộng query, sau đó các query được thực thi song song; việc mở rộng không ngẫu nhiên mà được thiết kế kỹ lưỡng.\n- **Sub-Query:** sinh các câu hỏi con cần thiết để tạo ngữ cảnh và trả lời đầy đủ câu hỏi gốc; câu hỏi phức tạp được phân rã thành chuỗi câu hỏi đơn giản hơn bằng phương pháp **least-to-most prompting** [92].\n- **Chain-of-Verification (CoVe):** các query đã mở rộng được LLM kiểm chứng nhằm giảm hallucination; query đã kiểm chứng thường có độ tin cậy cao hơn [93].\n\n## 2) Query Transformation\nCốt lõi: truy xuất chunk dựa trên query đã biến đổi thay vì query gốc.\n- **Query Rewrite:** prompt LLM viết lại query; ngoài LLM còn dùng các mô hình ngôn ngữ nhỏ chuyên dụng như **RRR (Rewrite-retrieve-read)** [7]. Triển khai tại Taobao là **BEQUE** [9] đã tăng hiệu quả recall cho long-tail queries, dẫn đến tăng GMV.\n- **HyDE** [11]: LLM sinh tài liệu giả định (giả định câu trả lời cho query gốc), tập trung vào độ tương đồng embedding từ \"answer tới answer\" thay vì \"query tới query\".\n- **Step-back Prompting** [10]: trừu tượng hóa query gốc để sinh câu hỏi khái niệm mức cao (step-back question); cả step-back question và query gốc đều được dùng để truy xuất, và cả hai kết quả đều làm cơ sở sinh câu trả lời.\n\n## 3) Query Routing\nĐịnh tuyến query đến các RAG pipeline kh"
+        },
+        {
+          "role": "user",
+          "content": "ồ hiện nay, hầu hết các hệ thống đề áp dụng phương pháp viết lại query của users trước khi truy xuất à"
+        },
+        {
+          "role": "assistant",
+          "content": "Câu hỏi của bạn hỏi về **tình hình thực tế hiện nay** (mức độ phổ biến của query rewriting trong các hệ thống RAG), nhưng tài liệu được cung cấp không trả lời trực tiếp câu hỏi đó.\n\n**Những gì tài liệu nêu (có căn cứ):**\n\n- Query rewrite là một kỹ thuật thuộc nhóm **Query Optimization** trong giai đoạn *pre-retrieval* của Advanced RAG: \"the goal of query optimization is to make the user's original question clearer and more suitable for the retrieval task. Common methods include query rewriting query transformation, query expansion and other techniques\" [Source 6].\n- Lý do cần viết lại: \"The original queries are not always optimal for LLM retrieval, especially in real-world scenarios. Therefore, we can prompt LLM to rewrite the queries\" [Source 1].\n- Các cách hiện thực: prompt LLM để rewrite, hoặc dùng model nhỏ chuyên dụng như **RRR (Rewrite-retrieve-read)** [Source 1]; trong Modular RAG, Rewrite-Retrieve-Read \"leverage the LLM's capabilities to refine retrieval queries through a rewriting module and a LM-feedback mechanism\" [Source 9].\n- Một ví dụ triển khai công nghiệp: phương pháp query rewrite tại **Taobao, gọi là BEQUE**, \"has notably enhanced recall effectiveness for long-tail queries, resulting in a rise in GMV\" [Source 1].\n- Các hướng liên quan được liệt kê song song: Query Expansion (Multi-Query, Sub-Query, Chain-of-Verification), Query Transformation (HyDE, Step-back Prompting), Query Routing (Metadata Router/Filter, Semantic Router) [Source 2], [Source 3], [Source 1], [Source 4].\n\n**Những gì tài liệu KHÔNG nêu:** không có số liệu, khảo sát hay thống kê nào về tỉ lệ phần trăm các hệ thống hiện nay có áp dụng query rewriting. Vì vậy, không thể kết luận \"hầu hết\" hay \"không hầu hết\" từ các tài liệu này.\n\n**Từ hiểu biết chung (không phải từ tài liệu, cần kiểm chứng):** query rewriting/reformulation khá phổ biến trong các pipeline RAG thương mại và trong các framework phổ biến (ví dụ các bước query transformation/rewriting có sẵn trong LlamaIndex, LangChain — hai framework được nhắc tên trong tài liệu này chỉ ở ngữ cảnh reranking [Source 8]). Tuy nhiên mức độ áp dụng thực tế rất khác nhau giữa các hệ thống: nhiều hệ thống đơn giản vẫn truy xuất trực tiếp bằng query gốc, và việc thêm một bước rewrite tốn thêm độ trễ và chi phí nên thường chỉ dùng khi cần. Nếu bạn"
+        },
+        {
+          "role": "user",
+          "content": "tôi bật web search rồi bạn ko có quyền truy cập tool đó à"
+        },
+        {
+          "role": "assistant",
+          "content": "Đúng rồi — mình **không** có quyền truy cập tool web search trong workspace này. Mình chỉ đọc được nội dung trong folder tài liệu của bạn (như file 2312.10997v5.pdf vừa nãy), nên các câu hỏi kiểu \"hiện nay hầu hết hệ thống có dùng query rewriting không\" thì mình chỉ trả lời được dựa trên tài liệu có sẵn, hoặc nêu rõ là hiểu biết chung chứ không tra cứu trực tuyến được.\n\nNếu bạn muốn thông tin cập nhật từ web, bạn cần tự tra (hoặc dùng một trợ lý có bật web search). Còn trong folder, cứ hỏi mình nhé!"
+        }
+      ],
+      "active_docs": [
+        "2312.10997v5.pdf"
+      ],
+      "primary_docs": [
+        "2312.10997v5.pdf",
+        "2401.18059v1.pdf"
+      ],
       "last_used_docs": [],
-      "updated_at": 1795271993.3287408
+      "updated_at": 1797137760.1837225
     },
     "f5782703f4da4f53aaf6d066776f335f": {
       "messages": [],
@@ -239,10 +293,7 @@
         }
       ],
       "active_docs": [],
-      "primary_docs": [
-        "post_training_technique.pdf",
-        "The Best Instruction-Tuning Data are Those That Fit.pdf"
-      ],
+      "primary_docs": [],
       "last_used_docs": [],
       "updated_at": 1795712670.0766008
     }

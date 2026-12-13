@@ -1,0 +1,6 @@
+{
+  "id": "critique",
+  "name": "Critical Review",
+  "description": "Core assumptions, methodological or logical limitations, missing evidence, and open questions.",
+  "prompt": "Provide a constructive critical review of \"{title}\" in the document's own language. Organize into Markdown sections: (1) Core Assumptions, (2) Strengths, (3) Limitations & Gaps in Evidence, and (4) Open Questions. Ground every observation strictly in the provided text."
+}

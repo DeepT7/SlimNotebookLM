@@ -40,6 +40,15 @@ from app.capabilities.router import (
 )
 from app.capabilities.sources import list_sources as cap_sources
 from app.capabilities.sync import sync as cap_sync
+from app.capabilities.tasks import (
+    delete_user_task as cap_delete_user_task,
+    get_task as cap_get_task,
+    get_task_result as cap_get_task_result,
+    list_task_results as cap_list_task_results,
+    list_tasks as cap_list_tasks,
+    run_task as cap_run_task,
+    save_user_task as cap_save_user_task,
+)
 from app.server.folder_picker import pick_folder as pick_folder_path
 
 
@@ -152,6 +161,23 @@ class RegistryRequest(BaseModel):
 class PrefsRequest(BaseModel):
     # Days without use after which a folder is auto-cleaned; 0 disables it.
     auto_clean_days: Optional[int] = None
+
+
+class TaskCreateRequest(BaseModel):
+    id: str
+    name: str
+    prompt: str
+    description: str = ""
+    map_prompt: str = ""
+    reduce_prompt: str = ""
+
+
+class TaskRunRequest(BaseModel):
+    task_id: str
+    path: str
+    scope: Optional[str] = None
+    force: bool = False
+    async_run: bool = False
 
 
 def _resolve_scope(scope: Optional[str]) -> str | None:
@@ -693,6 +719,88 @@ def build_registry(request: RegistryRequest) -> dict:
         raise HTTPException(status_code=400, detail="no scope selected")
     job_id = jobs.submit("registry", cap_build_cards, scope, request.force)
     return {"job_id": job_id, "status": "queued"}
+
+
+# Prompt-driven Tasks (Transformation-as-data)
+@app.get("/api/tasks")
+def task_list() -> list[dict]:
+    return cap_list_tasks()
+
+
+@app.post("/api/tasks")
+def task_save(request: TaskCreateRequest) -> dict:
+    try:
+        return cap_save_user_task(
+            task_id=request.id,
+            name=request.name,
+            prompt=request.prompt,
+            description=request.description,
+            map_prompt=request.map_prompt,
+            reduce_prompt=request.reduce_prompt,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/tasks/results")
+def task_results(
+    path: str = "",
+    scope: Optional[str] = None,
+    task_id: Optional[str] = None,
+) -> dict | list[dict]:
+    resolved = _resolve_scope(scope)
+    if not resolved or not path:
+        raise HTTPException(status_code=400, detail="scope and path are required")
+    if task_id:
+        found = cap_get_task_result(resolved, path, task_id)
+        if found is None:
+            raise HTTPException(status_code=404, detail="no cached result for this task")
+        return found
+    return cap_list_task_results(resolved, path)
+
+
+@app.post("/api/tasks/run")
+def task_run(request: TaskRunRequest) -> dict:
+    scope = _resolve_scope(request.scope)
+    if not scope or not request.path:
+        raise HTTPException(status_code=400, detail="scope and path are required")
+    if cap_get_task(request.task_id) is None:
+        raise HTTPException(status_code=404, detail=f"unknown task: {request.task_id}")
+    if request.async_run:
+        job_id = jobs.submit(
+            f"task:{request.task_id}",
+            cap_run_task,
+            scope,
+            request.path,
+            request.task_id,
+            request.force,
+        )
+        return {"job_id": job_id, "status": "queued"}
+    result = cap_run_task(scope, request.path, request.task_id, force=request.force)
+    if "error" in result:
+        code = result.get("code")
+        status = 404 if code in ("file_not_found", "task_not_found") else 400
+        raise HTTPException(status_code=status, detail=result["error"])
+    return result
+
+
+@app.get("/api/tasks/{task_id}")
+def task_detail(task_id: str) -> dict:
+    found = cap_get_task(task_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"unknown task: {task_id}")
+    return found
+
+
+@app.delete("/api/tasks/{task_id}")
+def task_delete(task_id: str) -> dict:
+    try:
+        deleted = cap_delete_user_task(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"user task not found: {task_id}")
+    return {"deleted": True, "id": task_id}
 
 
 @app.get("/api/job/{job_id}")
