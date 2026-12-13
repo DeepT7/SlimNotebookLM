@@ -1,4 +1,4 @@
-# LightNotebookLM — Pipeline
+# SlimNotebookLM — Pipeline
 
 This document records **which stages the project runs and how each stage processes
 data** — the transformations, decisions, and artifacts at every step. It is a

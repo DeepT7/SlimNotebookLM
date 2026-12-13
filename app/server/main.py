@@ -96,7 +96,7 @@ async def lifespan(_app: FastAPI):
         manager.shutdown()
 
 
-app = FastAPI(title="LightNotebookLM", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="SlimNotebookLM", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

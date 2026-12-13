@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "LightNotebookLM API (uvicorn)",
+      "name": "SlimNotebookLM API (uvicorn)",
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
