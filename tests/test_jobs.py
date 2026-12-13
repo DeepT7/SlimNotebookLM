@@ -73,6 +73,38 @@ class JobRetentionTest(unittest.TestCase):
                     break
                 time.sleep(0.005)
 
+    def test_submit_with_progress_exposes_snapshot(self):
+        halfway = threading.Event()
+        proceed = threading.Event()
+
+        def worker(on_progress):
+            on_progress(done=1, total=2, current="a.md")
+            halfway.set()
+            proceed.wait(timeout=2.0)
+            on_progress(done=2, total=2, current="b.md")
+            return {"ok": True}
+
+        jid = jobs.submit_with_progress("sync:test", worker)
+        self.assertTrue(halfway.wait(timeout=2.0))
+
+        snap = jobs.get(jid)
+        self.assertIsNotNone(snap)
+        self.assertEqual(snap["progress"], {"done": 1, "total": 2, "current": "a.md"})
+        snap["progress"]["done"] = 999  # caller mutation must not leak into registry
+        self.assertEqual(jobs.get(jid)["progress"]["done"], 1)
+
+        proceed.set()
+        deadline = time.time() + 2.0
+        while time.time() < deadline:
+            if (jobs.get(jid) or {}).get("status") == "done":
+                break
+            time.sleep(0.005)
+
+        final = jobs.get(jid)
+        self.assertEqual(final["status"], "done")
+        self.assertEqual(final["progress"], {"done": 2, "total": 2, "current": "b.md"})
+        self.assertEqual(final["result"], {"ok": True})
+
 
 if __name__ == "__main__":
     unittest.main()

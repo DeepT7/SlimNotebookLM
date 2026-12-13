@@ -649,22 +649,35 @@ async function cleanAll(btn) {
     await loadSources();
   });
 }
-async function waitForJob(jobId) {
+async function waitForJob(jobId, onTick = null) {
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     const job = await api('/api/job/' + jobId).catch(() => null);
+    if (onTick && job) onTick(job);
     if (!job || job.status === 'done' || job.status === 'error') return job;
   }
 }
 
-// Indexing runs server-side; the UI stays responsive and refreshes Sources when
-// the job finishes instead of waiting for embeddings.
+// Indexing runs server-side; the UI stays responsive, shows live progress, and
+// refreshes Sources incrementally as files finish.
 async function pollIndexJob(jobId) {
   if (pollingIndexJobs.has(jobId)) return;
   pollingIndexJobs.add(jobId);
   $('state').textContent = 'Indexing…';
+  let lastDone = 0;
+  let refreshingSources = false;
   try {
-    const job = await waitForJob(jobId);
+    const job = await waitForJob(jobId, (j) => {
+      const p = j && j.progress;
+      if (!p || !p.total) return;
+      const label = p.current ? ` (${p.current})` : '';
+      $('state').textContent = `Indexing ${p.done}/${p.total}${label}…`;
+      if (p.done > lastDone && !refreshingSources) {
+        lastDone = p.done;
+        refreshingSources = true;
+        loadSources().catch(() => null).finally(() => { refreshingSources = false; });
+      }
+    });
     if (!job || job.status === 'error') {
       status((job && job.error) || 'Index failed', true);
       $('state').textContent = '';

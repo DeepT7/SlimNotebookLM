@@ -2,8 +2,8 @@
 
 This document records **which stages the project runs and how each stage processes
 data** — the transformations, decisions, and artifacts at every step. It is a
-description of the pipeline, not a usage guide (setup and commands live in
-`README.md`).
+description of the pipeline, not a usage guide (quick start lives in
+`../README.md`, full operational reference in `GUIDE.md`).
 
 - Ingestion / indexing: `app/ingestion/folder.py`, `app/ingestion/extract.py`, `app/ingestion/assets.py`, `app/ingestion/chunking.py`, `app/ingestion/raw_assets.py`
 - Retrieval: `app/retrieval/retrieve.py`, `app/retrieval/embeddings.py`, `app/retrieval/embedding_cache_store.py`, `app/retrieval/store.py`
@@ -280,8 +280,9 @@ fall back to the stub text.
 After the block walk, the kept images from `extract_assets()` become **`image_stub`**
 chunks (no VLM call at ingest):
 
-1. Deterministic id `image_id = "{file_id}_s0_p{index}"` (bound to the `Overview`
-   section, since the asset manifest carries no section mapping).
+1. Deterministic id `image_id = "{file_id}_s0_p{index}"`. Uncaptioned images with a
+   known page inherit the section active on that page (`image_page_sections`);
+   captioned images or images without a page fall back to the `Overview` section.
 2. Stub text (id/path live in the payload only):
    ```
    [Image: <caption>]     # or [Image: figure] when there is no caption
@@ -359,12 +360,16 @@ written in §2.1.
    ```
 2. `get_many([c["text"] for c in chunks], model)` is one batched
    `WHERE model = ? AND text_hash IN (...)` — a B-tree lookup that returns **only the
-   vectors this run needs**, never the whole cache. `pending` is whatever is missing.
-3. `embed_texts()` batches the pending texts to OpenRouter
+   vectors this run needs**, never the whole cache. Missing chunk texts are
+   deduplicated into `pending_texts`.
+3. `embed_texts()` splits `pending_texts` into `EMBED_BATCH_SIZE` batches and sends
+   them concurrently via `ThreadPoolExecutor` (`embed_max_workers`, default `4`) over
+   thread-local pooled `requests.Session` HTTP adapters to OpenRouter
    (`OPENROUTER_EMBEDDING_MODEL`, default `qwen/qwen3-embedding-8b`) with
    retry/backoff.
-4. Each freshly embedded batch is written with `INSERT OR REPLACE` before the next
-   batch starts, so a crash mid-run keeps every batch already paid for.
+4. As each batch completes (`as_completed`), the main thread writes its vectors to
+   SQLite with `INSERT OR REPLACE` (`cache.put_many`), keeping SQLite writes
+   single-threaded while preserving every batch already paid for if a crash occurs.
 
 **Key property:** the table carries **only vectors**, keyed by text digest — no chunk
 metadata and no copy of the text (the hash is enough to look a row up). Chunk type and
@@ -378,7 +383,16 @@ whole store.
 
 ## 6. Index into Qdrant
 
-**Components:** `_ensure_collection()`, the upsert loop in `sync_folder`.
+**Components:** `_ensure_collection()`, `index_paths_detailed()`, and
+`commit_file_chunks()` in `app/ingestion/qdrant_index.py` (driven by `sync_folder`).
+
+`sync_folder` sorts changed files smallest-first so fast files become searchable
+immediately. `index_paths_detailed()` parses files in parallel via
+`ProcessPoolExecutor` (`spawn`, `parse_max_workers`, default `4`) without touching
+Qdrant/SQLite inside worker processes, and `commit_file_chunks()` computes
+embeddings before acquiring `INDEX_LOCK` so the lock is held only during each
+file's Qdrant delete + upsert (while updating file state, outlines, and live job
+progress per file).
 
 **Processing**
 
@@ -495,8 +509,8 @@ flowchart LR
 
 | Stage | Processing |
 | --- | --- |
-| `classify` | Route the turn to `chat`, `followup` or `question`. |
-| `condense` | If there is `chat_history`, rewrite the follow-up into a standalone query; otherwise pass it through unchanged (no LLM call). |
+| `classify` | Route the turn to `chat`, `followup` or `question` (language-agnostic; brief affirmative replies accepting an action/lookup offered in the previous assistant turn route to `followup`). |
+| `condense` | If there is `chat_history`, rewrite the follow-up into a standalone query (expanding brief confirmations of an offered action into the full self-contained request); otherwise pass it through unchanged (no LLM call). |
 | `retrieve` | `vector_search` (hybrid RRF) at `DEFAULT_TOP_K = 5`. Explicit "Table N"/"Bảng N" references are detected first and their stubs locked in via `table_chunks` (payload filter). At the end, a deterministic gate drops vector chunks whose `semantic_score` is below `SCORE_THRESHOLD` (0.2); metadata-locked "Table N" chunks always pass. |
 | `answer` | Section-expand, **hydrate table/image stubs**, run the bounded tool loop (`read_raw_table`, `list_sections`, `read_section`, `read_page`, `get_document_insight`, `list_images`, `inspect_image`, plus `web_search` when `allow_external`), then generate. |
 
@@ -573,7 +587,10 @@ This replaced the old hidden utility-LLM section resolver that ran inside
 `page` `MatchAny` filter (`retrieve.page_chunks`). Pages may be non-consecutive. It
 works only for paginated formats (PDF page, PPTX slide); for DOCX/MD/HTML/TXT it
 returns a deterministic redirect (`reason: unpaginated_format`) pointing the model to
-`list_sections`/`read_section`, because those formats have no fixed pages. `doc_id`
+`list_sections`/`read_section`, because those formats have no fixed pages. Its
+tool description also guides the model to read page 1 (`pages=[1]`) when a
+question asks for cover or title-slide metadata missing from the retrieved
+context. `doc_id`
 is resolved like the section tools (path, file name, or stem). Reading needs the
 chunks to have been indexed with the page-tagged chunker (`INDEX_VERSION` bumped).
 

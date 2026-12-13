@@ -3,6 +3,8 @@
 import json
 import logging
 from pathlib import Path
+import threading
+from typing import Callable
 
 from qdrant_client import models
 
@@ -16,8 +18,8 @@ from app.core.config import (
 from app.core.scope import normalize_root
 from app.ingestion.identity import file_hash
 from app.ingestion.qdrant_index import (
+    INDEX_LOCK,
     _ensure_collection,
-    _serialized,
     cache_line_count,
     index_paths_detailed,
     prune_cache,
@@ -26,6 +28,7 @@ from app.ingestion.qdrant_index import (
 from app.retrieval.store import get_client
 
 logger = logging.getLogger(__name__)
+_SYNC_LOCK = threading.RLock()
 
 
 def _resolve_root(root: Path) -> Path:
@@ -152,91 +155,183 @@ def _self_heal_reason(
     return None
 
 
-@_serialized
-def sync_folder(root: Path = DOCS_DIR, reset: bool = False, auto_prune: bool = True) -> dict:
-    """Scan ``root`` and index only new/changed files (metadata-first)."""
+def sync_folder(
+    root: Path = DOCS_DIR,
+    reset: bool = False,
+    auto_prune: bool = True,
+    on_progress: Callable[..., None] | None = None,
+) -> dict:
+    """Scan ``root`` and index only new/changed files (metadata-first, progressive)."""
     from app.indexing.metadata import get_cache
     from app.indexing.scanner import snapshot
 
-    root = _resolve_root(root)
-    scope = normalize_root(root)
-    client = get_client()
-    cache = get_cache()
+    with _SYNC_LOCK:
+        root = _resolve_root(root)
+        scope = normalize_root(root)
+        client = get_client()
+        cache = get_cache()
 
-    if reset:
-        # Order matters: clear the cache BEFORE dropping the points it points at,
-        # so a crash cannot leave an empty store trusted forever.
-        cache.clear()
+        if reset:
+            # Order matters: clear the cache BEFORE dropping the points it points at,
+            # so a crash cannot leave an empty store trusted forever.
+            cache.clear()
 
-    recreated = _ensure_collection(client, reset=reset)
+        with INDEX_LOCK:
+            recreated = _ensure_collection(client, reset=reset)
 
-    # Mechanism 1: metadata only (no file contents are opened here).
-    files = snapshot(root)
-    cached = cache.rows(scope)
-    diff = cache.diff(scope, files, INDEX_VERSION, force=reset or recreated)
+        # Mechanism 1: metadata only (no file contents are opened here).
+        files = snapshot(root)
+        cached = cache.rows(scope)
+        diff = cache.diff(scope, files, INDEX_VERSION, force=reset or recreated)
 
-    # Self-heal: the physical store is the source of truth; an empty/shrunken
-    # collection forces a rebuild from the embedding cache.
-    heal_reason = _self_heal_reason(client, cached, diff.changed, scope=scope)
-    if heal_reason and not (reset or recreated):
-        logger.warning("sync: store out of sync with the index cache, re-indexing (%s)", heal_reason)
-        diff = cache.diff(scope, files, INDEX_VERSION, force=True)
-
-    # Mechanism 2: the hash confirms which "maybe changed" files really changed.
-    hashes, changed = _classify_changes(cache, scope, cached, files, diff)
-
-    deleted = diff.deleted
-    if deleted:
-        remove_paths(deleted)
-        _remove_insights(root, deleted)
-
-    chunks, embeddings_computed, failed = index_paths_detailed(root, changed)
-    chunks_by_path = _group_by_path(chunks)
-
-    indexed = [rel_path for rel_path in changed if rel_path not in failed]
-    cache.mark_indexed_many(
-        scope,
-        [
-            (
-                files[rel_path],
-                hashes[rel_path],
-                len(chunks_by_path.get(rel_path, [])),
-                INDEX_VERSION,
+        # Self-heal: the physical store is the source of truth; an empty/shrunken
+        # collection forces a rebuild from the embedding cache.
+        heal_reason = _self_heal_reason(client, cached, diff.changed, scope=scope)
+        if heal_reason and not (reset or recreated):
+            logger.warning(
+                "sync: store out of sync with the index cache, re-indexing (%s)",
+                heal_reason,
             )
-            for rel_path in indexed
-        ],
-    )
-    for rel_path, message in failed.items():
-        cache.mark_error(scope, files.get(rel_path), rel_path, message, INDEX_VERSION)
-    for rel_path in indexed:
-        if not chunks_by_path.get(rel_path):
-            logger.warning("no extractable text in %s (scanned/image PDF?)", rel_path)
-    if deleted:
-        cache.remove(scope, deleted)
+            diff = cache.diff(scope, files, INDEX_VERSION, force=True)
 
-    # Refresh each Document Card's outline tree so Chat reads from the RAM registry.
-    changed_hashes = {rel_path: hashes[rel_path] for rel_path in indexed}
-    stats_cards = _sync_outlines(root, changed_hashes, chunks_by_path, deleted)
+        # Mechanism 2: the hash confirms which "maybe changed" files really changed.
+        hashes, changed = _classify_changes(cache, scope, cached, files, diff)
+        changed.sort(key=lambda rel_path: getattr(files.get(rel_path), "size", 0))
 
-    stats = {
-        "files": len(files),
-        "changed": len(changed),
-        "deleted": len(deleted),
-        "chunks_reindexed": len(chunks),
-        "embeddings_computed": embeddings_computed,
-        "outlines": stats_cards,
-        "failed": failed,
-    }
-    if heal_reason and not (reset or recreated):
-        stats["self_healed"] = heal_reason
+        deleted = diff.deleted
+        if deleted:
+            remove_paths(deleted)
+            _remove_insights(root, deleted)
 
-    cache.set_scope_state(
-        scope,
-        scanned=True,
-        synced=True,
-        stats=json.dumps(stats, ensure_ascii=False),
-    )
+        total_changed = len(changed)
+        if on_progress and total_changed:
+            on_progress(done=0, total=total_changed, current="", indexed=0, failed=0)
 
-    if auto_prune:
-        _prune_cache_after_heal(client, stats)
-    return stats
+        committed_indexed: set[str] = set()
+        committed_failed: set[str] = set()
+        done_count = 0
+        outline_updated = 0
+        outline_deleted = 0
+
+        def _report_progress(rel_path: str) -> None:
+            if on_progress:
+                on_progress(
+                    done=done_count,
+                    total=total_changed,
+                    current=rel_path,
+                    indexed=len(committed_indexed),
+                    failed=len(committed_failed),
+                )
+
+        def _on_file_indexed(
+            rel_path: str, file_chunks: list[dict], _computed: int
+        ) -> None:
+            nonlocal done_count, outline_updated
+            cache.mark_indexed_many(
+                scope,
+                [
+                    (
+                        files[rel_path],
+                        hashes[rel_path],
+                        len(file_chunks),
+                        INDEX_VERSION,
+                    )
+                ],
+            )
+            if not file_chunks:
+                logger.warning(
+                    "no extractable text in %s (scanned/image PDF?)", rel_path
+                )
+            card_res = _sync_outlines(
+                root,
+                {rel_path: hashes[rel_path]},
+                {rel_path: file_chunks},
+                [],
+            )
+            outline_updated += int(card_res.get("updated", 0))
+            committed_indexed.add(rel_path)
+            done_count += 1
+            _report_progress(rel_path)
+
+        def _on_file_error(rel_path: str, message: str) -> None:
+            nonlocal done_count
+            cache.mark_error(scope, files.get(rel_path), rel_path, message, INDEX_VERSION)
+            committed_failed.add(rel_path)
+            done_count += 1
+            _report_progress(rel_path)
+
+        chunks, embeddings_computed, failed = index_paths_detailed(
+            root,
+            changed,
+            on_file_indexed=_on_file_indexed,
+            on_file_error=_on_file_error,
+        )
+        chunks_by_path = _group_by_path(chunks)
+
+        # Fallback for callers/tests that replace index_paths_detailed without callbacks.
+        remaining_indexed = [
+            rel_path
+            for rel_path in changed
+            if rel_path not in failed and rel_path not in committed_indexed
+        ]
+        if remaining_indexed:
+            cache.mark_indexed_many(
+                scope,
+                [
+                    (
+                        files[rel_path],
+                        hashes[rel_path],
+                        len(chunks_by_path.get(rel_path, [])),
+                        INDEX_VERSION,
+                    )
+                    for rel_path in remaining_indexed
+                ],
+            )
+            for rel_path in remaining_indexed:
+                if not chunks_by_path.get(rel_path):
+                    logger.warning(
+                        "no extractable text in %s (scanned/image PDF?)", rel_path
+                    )
+        for rel_path, message in failed.items():
+            if rel_path not in committed_failed:
+                cache.mark_error(
+                    scope, files.get(rel_path), rel_path, message, INDEX_VERSION
+                )
+        if deleted:
+            cache.remove(scope, deleted)
+
+        if remaining_indexed or deleted:
+            remaining_hashes = {rel_path: hashes[rel_path] for rel_path in remaining_indexed}
+            remaining_chunks = {
+                rel_path: chunks_by_path[rel_path]
+                for rel_path in remaining_indexed
+                if rel_path in chunks_by_path
+            }
+            card_res = _sync_outlines(root, remaining_hashes, remaining_chunks, deleted)
+            outline_updated += int(card_res.get("updated", 0))
+            outline_deleted += int(card_res.get("deleted", 0))
+
+        stats_cards = {"updated": outline_updated, "deleted": outline_deleted}
+
+        stats = {
+            "files": len(files),
+            "changed": len(changed),
+            "deleted": len(deleted),
+            "chunks_reindexed": len(chunks),
+            "embeddings_computed": embeddings_computed,
+            "outlines": stats_cards,
+            "failed": failed,
+        }
+        if heal_reason and not (reset or recreated):
+            stats["self_healed"] = heal_reason
+
+        cache.set_scope_state(
+            scope,
+            scanned=True,
+            synced=True,
+            stats=json.dumps(stats, ensure_ascii=False),
+        )
+
+        if auto_prune:
+            _prune_cache_after_heal(client, stats)
+        return stats

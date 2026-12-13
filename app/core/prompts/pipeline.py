@@ -9,7 +9,9 @@ follow-up into a single, self-contained question that can be used to search a \
 documentation index.
 Keep the original language, all entities, and the full intent. Do not answer the \
 question. Do not repeat or quote the follow-up question. If it is already \
-self-contained, return it unchanged.
+self-contained, return it unchanged. If the follow-up is a brief acceptance or \
+confirmation of an action or lookup offered in the assistant's previous turn, \
+rewrite it into the full, self-contained request for that offered action.
 Return ONLY the rewritten question, with no preamble, on one line.
 
 Conversation:

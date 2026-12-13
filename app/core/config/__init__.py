@@ -25,6 +25,7 @@ CHUNK_MAX_CHARS = settings.ingestion.chunk_max_chars
 SUPPORTED_EXTENSIONS = settings.ingestion.supported_extensions
 INDEX_VERSION = settings.ingestion.index_version
 UPSERT_BATCH_SIZE = settings.ingestion.upsert_batch_size
+PARSE_MAX_WORKERS = settings.ingestion.parse_max_workers
 CACHE_PRUNE_RATIO = settings.ingestion.cache_prune_ratio
 CACHE_PRUNE_MIN_EXTRA = settings.ingestion.cache_prune_min_extra
 SCOPE_TTL_DAYS = settings.ingestion.scope_ttl_days
@@ -58,6 +59,7 @@ EMBED_BATCH_SIZE = settings.embeddings.batch_size
 EMBED_MAX_RETRIES = settings.embeddings.max_retries
 EMBED_BASE_DELAY = settings.embeddings.base_delay
 EMBED_REQUEST_TIMEOUT = settings.embeddings.request_timeout
+EMBED_MAX_WORKERS = settings.embeddings.embed_max_workers
 RETRYABLE_STATUS_CODES = settings.embeddings.retryable_status_codes
 
 # Qdrant / vector store

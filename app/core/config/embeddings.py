@@ -22,6 +22,7 @@ class EmbeddingSettings(ConfigGroup):
     max_retries: int = 6
     base_delay: float = 5.0
     request_timeout: int = 120
+    embed_max_workers: int = 4 # concurrent embedding requests (per model)
 
     # HTTP statuses treated as transient (retryable) across HTTP clients.
     retryable_status_codes: Annotated[set[int], NoDecode] = Field(

@@ -2,10 +2,12 @@
 
 import os
 import re
+import threading
 import time
 
 from dotenv import load_dotenv
 import requests
+from requests.adapters import HTTPAdapter
 
 from app.core.config import (
     EMBED_BASE_DELAY,
@@ -24,6 +26,20 @@ BASE_DELAY = EMBED_BASE_DELAY
 
 # Network errors that never carry an HTTP status but are worth retrying.
 _RETRYABLE_EXCEPTIONS = (requests.ConnectionError, requests.Timeout)
+
+_THREAD_LOCAL = threading.local()
+
+
+def _get_session() -> requests.Session:
+    """Return a thread-local Session with HTTP connection pooling."""
+    session = getattr(_THREAD_LOCAL, "session", None)
+    if session is None:
+        session = requests.Session()
+        adapter = HTTPAdapter(pool_connections=4, pool_maxsize=4)
+        session.mount("https://", adapter)
+        session.mount("http://", adapter)
+        _THREAD_LOCAL.session = session
+    return session
 
 
 def _openrouter_key() -> str:
@@ -55,7 +71,9 @@ def _embed_batch_openrouter(
 
     for attempt in range(MAX_RETRIES):
         try:
-            response = requests.post(url, headers=headers, json=payload, timeout=EMBED_REQUEST_TIMEOUT)
+            response = _get_session().post(
+                url, headers=headers, json=payload, timeout=EMBED_REQUEST_TIMEOUT
+            )
             if response.status_code in RETRYABLE_STATUS_CODES:
                 raise RuntimeError(f"HTTP {response.status_code}: {response.text[:200]}")
             response.raise_for_status()

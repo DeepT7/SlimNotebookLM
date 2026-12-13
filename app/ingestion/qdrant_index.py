@@ -1,9 +1,11 @@
 """Qdrant collection management and the single-file write path."""
 
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 import functools
+import multiprocessing
 import threading
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 from qdrant_client import QdrantClient
 from qdrant_client.http import models
@@ -11,8 +13,10 @@ from qdrant_client.http import models
 from app.core.config import (
     DENSE_VECTOR_NAME,
     EMBED_BATCH_SIZE,
+    EMBED_MAX_WORKERS,
     EMBEDDING_DIM,
     INDEX_DIR,
+    PARSE_MAX_WORKERS,
     QDRANT_COLLECTION,
     SCROLL_PAGE_SIZE,
     SPARSE_MODEL,
@@ -171,31 +175,86 @@ def _chunk_point(chunk: dict, embeddings: dict[str, list[float]]) -> models.Poin
 # --------------------------------------------------------------------------- #
 # Embed + upsert
 # --------------------------------------------------------------------------- #
-def _embed_chunks(chunks: list[dict]) -> int:
-    """Embed chunks whose text is not cached yet, then upsert all of them."""
+def _compute_embeddings(chunks: list[dict]) -> tuple[dict[str, list[float]], int]:
+    """Compute embeddings for uncached chunks (parallel HTTP, single-threaded cache writes)."""
     if not chunks:
-        return 0
+        return {}, 0
 
     model = record_model()
     cache = get_embedding_cache(CACHE_DB_PATH)
     embeddings = cache.get_many([chunk["text"] for chunk in chunks], model)
-    pending = [chunk for chunk in chunks if chunk["text"] not in embeddings]
+    pending_texts = list(
+        dict.fromkeys(chunk["text"] for chunk in chunks if chunk["text"] not in embeddings)
+    )
+    batches = [
+        pending_texts[start : start + BATCH_SIZE]
+        for start in range(0, len(pending_texts), BATCH_SIZE)
+    ]
 
-    for start in range(0, len(pending), BATCH_SIZE):
-        batch = pending[start : start + BATCH_SIZE]
-        vectors = embed_texts([chunk["text"] for chunk in batch])
-        cache.put_many(list(zip([c["text"] for c in batch], vectors)), model)
-        for chunk, vector in zip(batch, vectors):
-            embeddings[chunk["text"]] = vector
+    def _record_batch(batch: list[str], vectors: list[list[float]]) -> None:
+        cache.put_many(list(zip(batch, vectors)), model)
+        for text, vector in zip(batch, vectors):
+            embeddings[text] = vector
 
+    if len(batches) <= 1 or EMBED_MAX_WORKERS <= 1:
+        for batch in batches:
+            _record_batch(batch, embed_texts(batch))
+    else:
+        max_workers = min(EMBED_MAX_WORKERS, len(batches))
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            future_to_batch = {
+                executor.submit(embed_texts, batch): batch for batch in batches
+            }
+            for future in as_completed(future_to_batch):
+                batch = future_to_batch[future]
+                _record_batch(batch, future.result())
+
+    return embeddings, len(pending_texts)
+
+
+def _upsert_points(
+    client: QdrantClient, chunks: list[dict], embeddings: dict[str, list[float]]
+) -> None:
+    """Build Qdrant points and upsert them in batches."""
+    if not chunks:
+        return
     points = [_chunk_point(chunk, embeddings) for chunk in chunks]
-    client = get_client()
     for start in range(0, len(points), UPSERT_BATCH_SIZE):
         client.upsert(
             collection_name=QDRANT_COLLECTION,
             points=points[start : start + UPSERT_BATCH_SIZE],
         )
-    return len(pending)
+
+
+def _embed_chunks(chunks: list[dict]) -> int:
+    """Embed chunks whose text is not cached yet, then upsert all of them."""
+    if not chunks:
+        return 0
+    embeddings, computed = _compute_embeddings(chunks)
+    _upsert_points(get_client(), chunks, embeddings)
+    return computed
+
+
+def _parse_one_file(root_str: str, rel_path: str) -> tuple[str, list[dict], str | None]:
+    """Top-level picklable worker: parse and chunk one file without touching Qdrant/SQLite."""
+    path = Path(root_str) / rel_path
+    if not path.is_file():
+        return rel_path, [], None
+    try:
+        return rel_path, build_chunks_for_file(Path(root_str), path), None
+    except Exception as error:
+        return rel_path, [], _describe_parse_error(error)
+
+
+def commit_file_chunks(rel_path: str, file_chunks: list[dict]) -> int:
+    """Embed chunks (parallel HTTP) and atomically replace one file's points in Qdrant."""
+    embeddings, computed = _compute_embeddings(file_chunks) if file_chunks else ({}, 0)
+    client = get_client()
+    with INDEX_LOCK:
+        _delete_file_points(client, file_id_for(rel_path))
+        if file_chunks:
+            _upsert_points(client, file_chunks, embeddings)
+    return computed
 
 
 # --------------------------------------------------------------------------- #
@@ -225,31 +284,62 @@ def index_paths(root: Path, rel_paths: Iterable[str]) -> tuple[list[dict], int]:
     return chunks, embeddings_computed
 
 
-@_serialized
 def index_paths_detailed(
-    root: Path, rel_paths: Iterable[str]
+    root: Path,
+    rel_paths: Iterable[str],
+    *,
+    on_file_indexed: Callable[[str, list[dict], int], None] | None = None,
+    on_file_error: Callable[[str, str], None] | None = None,
 ) -> tuple[list[dict], int, dict[str, str]]:
-    """Like ``index_paths`` but also returns ``{rel_path: error}`` for failures."""
+    """Like ``index_paths`` but also returns ``{rel_path: error}`` for failures.
+
+    Parses files in parallel across CPU worker processes and commits each file
+    progressively as soon as its chunks are ready.
+    """
     root = Path(root)
+    paths = list(dict.fromkeys(rel_paths))
+    if not paths:
+        return [], 0, {}
+
     client = get_client()
-    _ensure_collection(client)
+    with INDEX_LOCK:
+        _ensure_collection(client)
 
     chunks: list[dict] = []
     errors: dict[str, str] = {}
-    for rel_path in dict.fromkeys(rel_paths):
-        path = root / rel_path
-        if not path.is_file():
-            continue
-        try:
-            file_chunks = build_chunks_for_file(root, path)
-        except Exception as error:
-            errors[rel_path] = _describe_parse_error(error)
-            print(f"warning: could not index {rel_path}: {errors[rel_path]}")
-            continue
-        _delete_file_points(client, file_id_for(rel_path))
-        chunks.extend(file_chunks)
+    embeddings_computed = 0
 
-    embeddings_computed = _embed_chunks(chunks)
+    def _handle_parsed(rel_path: str, file_chunks: list[dict], err: str | None) -> None:
+        nonlocal embeddings_computed
+        if err is not None:
+            errors[rel_path] = err
+            print(f"warning: could not index {rel_path}: {err}")
+            if on_file_error is not None:
+                on_file_error(rel_path, err)
+            return
+        computed = commit_file_chunks(rel_path, file_chunks)
+        embeddings_computed += computed
+        chunks.extend(file_chunks)
+        if on_file_indexed is not None:
+            on_file_indexed(rel_path, file_chunks, computed)
+
+    root_str = str(root)
+    if len(paths) <= 1 or PARSE_MAX_WORKERS <= 1:
+        for rel_path in paths:
+            _handle_parsed(*_parse_one_file(root_str, rel_path))
+    else:
+        max_workers = min(PARSE_MAX_WORKERS, len(paths))
+        with ProcessPoolExecutor(
+            max_workers=max_workers,
+            mp_context=multiprocessing.get_context("spawn"),
+        ) as executor:
+            futures = [
+                executor.submit(_parse_one_file, root_str, rel_path)
+                for rel_path in paths
+            ]
+            for future in as_completed(futures):
+                _handle_parsed(*future.result())
+
     return chunks, embeddings_computed, errors
 
 

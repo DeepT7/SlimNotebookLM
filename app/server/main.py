@@ -52,9 +52,9 @@ def _queue_cards(scope: str) -> None:
     jobs.submit(name, cap_build_cards, scope, force=False)
 
 
-def _sync_scope(scope: str) -> dict:
+def _sync_scope(scope: str, on_progress=None) -> dict:
     """Index changed files, keep real-time updates on, and refresh cards."""
-    stats = cap_sync(scope)
+    stats = cap_sync(scope, on_progress=on_progress)
     get_manager().ensure_watcher(scope)
     _queue_cards(scope)
     return stats
@@ -80,7 +80,7 @@ async def lifespan(_app: FastAPI):
         except Exception as error:  # a bad saved folder must not block the API
             print(f"warning: could not start file watcher: {error}")
         # Catch up on edits made while the server was down (watcher started first).
-        jobs.submit(f"sync:{scope}", _sync_scope, scope)
+        jobs.submit_with_progress(f"sync:{scope}", _sync_scope, scope)
     try:
         yield
     finally:
@@ -211,7 +211,7 @@ def sync(request: SyncRequest) -> dict:
         if job["name"] == name and job["status"] in ("queued", "running"):
             return {"job_id": job["id"], "deduplicated": True}
 
-    return {"job_id": jobs.submit(name, _sync_scope, scope)}
+    return {"job_id": jobs.submit_with_progress(name, _sync_scope, scope)}
 
 
 @app.get("/api/tree")

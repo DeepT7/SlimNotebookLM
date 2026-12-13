@@ -23,6 +23,7 @@ class IngestionSettings(ConfigGroup):
     # Version bump forces a full re-index when extraction/chunking changes.
     index_version: str = "18"
     upsert_batch_size: int = 100
+    parse_max_workers: int = 4 # CPU workers for parsing and chunking 
 
     # Auto-prune the embedding cache only when it has grown well past the index.
     cache_prune_ratio: float = 1.5

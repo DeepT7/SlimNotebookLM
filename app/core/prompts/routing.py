@@ -7,11 +7,14 @@ from ._render import _fill
 # Language-agnostic intent classifier (no greeting/word enumeration).
 ROUTE_PROMPT = """You route a message for a document Q&A assistant. Choose exactly one label.
 
-- "chat": social or meta — greetings, thanks, acknowledgements, chit-chat, or
+- "chat": social or meta — greetings, thanks, standalone acknowledgements (when
+  no follow-up action or lookup was offered in the previous turn), chit-chat, or
   questions about the assistant / how to use it. No document content is requested.
 - "followup": the message continues the current topic and depends on earlier turns.
   It uses pronouns or ellipsis ("it", "they", "that paper", "why?", "and the data?"),
-  or asks to compare documents already discussed, or builds on the last answer.
+  or asks to compare documents already discussed, or builds on the last answer,
+  or is an affirmative reply accepting a lookup or action offered by the assistant
+  in the immediately preceding turn.
 - "question": a new, self-contained question. It should be answered by searching the
   whole collection, and does not depend on earlier turns. Questions about the folder
   itself (listing files, counting documents, what is in the folder, which folder is
@@ -22,7 +25,7 @@ Decide from the latest message; use the recent conversation only to tell a follo
 from a new question. Answer with exactly one word: chat, followup, or question.
 
 Examples (any language):
-- "alo", "hola", "cảm ơn nhé", "ok" -> chat
+- "alo", "hola", "cảm ơn nhé" -> chat
 - "bạn là ai?", "what can you do?" -> chat
 - "list all files in this folder", "how many documents do I have?" -> question
 - "liệt kê các file trong thư mục này" -> question
@@ -69,7 +72,7 @@ Omit "rewritten_queries" when it would be [].
 
 intent — pick one:
 - "chat": social or meta (greeting, thanks, about the assistant). No document content.
-- "followup": continues the conversation and depends on earlier turns. It is short, uses pronouns ("it", "they", "that paper", "the two"), or asks "why?", "and the data?", "compare the two". Classify as followup EVEN IF it also looks like a general question.
+- "followup": continues the conversation and depends on earlier turns. It is short, uses pronouns ("it", "they", "that paper", "the two"), or asks "why?", "and the data?", "compare the two". Classify as followup EVEN IF it also looks like a general question. Also classify as followup any short affirmative reply accepting a lookup or action the assistant explicitly offered in the previous turn.
 - "question": a new, self-contained question, including questions about the folder itself (list files, counts, which folder) — the answer works from the file list, so no document content is needed.
 
 scope_mode — pick one; it also decides target_doc_ids (folder-list ids only):
@@ -77,7 +80,7 @@ scope_mode — pick one; it also decides target_doc_ids (folder-list ids only):
 - "INHERIT_PREVIOUS": the message continues the current thread (follow-up, deeper detail, "why?", "and the data?") and does NOT introduce a new document. target_doc_ids [] (or the open ids).
 - "GLOBAL_FOLDER": the message asks about the whole folder, or switches to a new topic that does not match the currently open documents. target_doc_ids [].
 
-rewritten_queries — only when scope_mode is EXPLICIT_DOCS or INHERIT_PREVIOUS and the answer will search specific documents: 1-3 self-contained search queries; split a comparison into one per side. Stay close to the message; do NOT add facts, numbers, names or constraints. Keep the user's language.
+rewritten_queries — only when scope_mode is EXPLICIT_DOCS or INHERIT_PREVIOUS and the answer will search specific documents: 1-3 self-contained search queries; split a comparison into one per side. If the message is a brief acceptance of an action or lookup offered in the previous assistant turn, rewrite it into the full self-contained query for that offered action. Stay close to the message; do NOT add facts, numbers, names or constraints. Keep the user's language.
 
 Examples:
 - "hello" -> {"intent": "chat", "scope_mode": "GLOBAL_FOLDER", "target_doc_ids": []}

@@ -144,7 +144,7 @@ PPTX slide) — so stored points are rebuilt with the new fields.
 |---------------|---------|
 | `GET /api/tree?scope=` | Nested folder/file **metadata** tree (mechanism 1). |
 | `POST /api/pick-folder` | Open the OS-native folder dialog (Modern Explorer `IFileOpenDialog` on WSL/Windows) and return the selected path. |
-| `POST /api/sync` | Queue an explicit incremental scan (mechanism 2). Returns `{job_id}`; poll `/api/job/{id}` for `{files, changed, deleted, chunks_reindexed, embeddings_computed, outlines}`. |
+| `POST /api/sync` | Queue an explicit incremental scan (mechanism 2). Returns `{job_id}`; poll `/api/job/{id}` for live `progress` (`{done, total, current, indexed, failed}`) while running and `{files, changed, deleted, chunks_reindexed, embeddings_computed, outlines}` on completion. |
 | `GET /api/index/status?scope=` | Watcher mode, queue depth, processed count, cache counters. |
 | `GET /api/file?scope=&path=&max_bytes=` | Raw content of one file, on demand (mechanism 4). Returns `text` (UTF-8) or `content` (base64), plus `size`, `mtime_ns`, `truncated`. |
 
@@ -193,12 +193,17 @@ curl "http://127.0.0.1:8756/api/index/status"
 
 **Manual sync**
 
-`/api/sync` queues a background job (same scope while one is queued/running is
-deduplicated) → `sync_folder()` → `snapshot()` → `MetadataCache.diff()` →
-hash-confirm modified files → `index_paths(changed)` + `remove_paths(deleted)` →
-outlines → file-state cache + `scope_state`. The UI polls `/api/job/{id}` and
-refreshes Sources when it finishes, so selecting a folder never waits for
-embeddings.
+`/api/sync` queues a background job via `jobs.submit_with_progress()` (same scope
+while one is queued/running is deduplicated) → `sync_folder()` → `snapshot()` →
+`MetadataCache.diff()` → hash-confirm modified files → sort `changed` smallest-first
+→ `remove_paths(deleted)` → `index_paths_detailed(changed)` parses files in
+parallel (`ProcessPoolExecutor` with `spawn`, `parse_max_workers`), then commits
+each file progressively via `commit_file_chunks()` (concurrent pooled embedding
+batches outside `INDEX_LOCK`, brief `INDEX_LOCK` for Qdrant delete + upsert),
+immediately updating the file-state cache, document outlines, and `on_progress`
+(and `scope_state` on completion). The UI polls `/api/job/{id}`, displays live
+`Indexing done/total (file)…`, and calls `loadSources()` incrementally as files
+finish so selecting a folder never waits for the whole batch.
 
 **On-demand read**
 
@@ -217,6 +222,9 @@ All values can be overridden with `DOCINTEL_INGESTION__*` env vars:
 | `watch_debounce_seconds` | `1.0` | Quiet window before a batch is indexed (and per-path event debounce). |
 | `watch_poll_seconds` | `4.0` | Interval of the polling fallback (watchdog not installed / not permitted). |
 | `content_max_bytes` | `4_000_000` | Maximum bytes `GET /api/file` reads per request. |
+| `parse_max_workers` | `4` | CPU worker processes (`spawn`) for parallel file parsing and chunking. |
+
+Embedding concurrency is controlled separately via `DOCINTEL_EMBEDDINGS__EMBED_MAX_WORKERS` (default `4`).
 
 `watchdog==7.0.0` is optional: without it the app still works with the polling
 fallback (metadata `stat` only, never contents).

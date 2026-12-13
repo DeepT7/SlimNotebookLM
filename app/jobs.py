@@ -28,8 +28,15 @@ def _prune_finished_locked(max_jobs: int | None = None) -> None:
         _jobs.pop(jid, None)
 
 
-def submit(name: str, fn, *args, **kwargs) -> str:
-    """Run ``fn(*args, **kwargs)`` in a thread; return the job id at once."""
+def update_progress(job_id: str, **progress) -> None:
+    """Record the latest progress snapshot on a running job."""
+    with _lock:
+        if job_id in _jobs:
+            _jobs[job_id]["progress"] = dict(progress)
+
+
+def _enqueue(name: str, runner) -> str:
+    """Create a job entry and start ``runner(job_id)`` in a daemon thread."""
     job_id = uuid.uuid4().hex
     with _lock:
         _jobs[job_id] = {
@@ -45,7 +52,7 @@ def submit(name: str, fn, *args, **kwargs) -> str:
             _jobs[job_id]["status"] = "running"
             _jobs[job_id]["started_at"] = time.time()
         try:
-            result = fn(*args, **kwargs)
+            result = runner(job_id)
             with _lock:
                 _jobs[job_id].update(status="done", result=result)
         except Exception as error:  # keep the failure visible to the caller
@@ -60,12 +67,36 @@ def submit(name: str, fn, *args, **kwargs) -> str:
     return job_id
 
 
+def submit(name: str, fn, *args, **kwargs) -> str:
+    """Run ``fn(*args, **kwargs)`` in a thread; return the job id at once."""
+    return _enqueue(name, lambda _job_id: fn(*args, **kwargs))
+
+
+def submit_with_progress(name: str, fn, *args, **kwargs) -> str:
+    """Run ``fn(*args, on_progress=..., **kwargs)`` and expose progress via ``get``."""
+    return _enqueue(
+        name,
+        lambda job_id: fn(
+            *args,
+            on_progress=lambda **progress: update_progress(job_id, **progress),
+            **kwargs,
+        ),
+    )
+
+
+def _copy_job(job: dict) -> dict:
+    copy = dict(job)
+    if "progress" in copy and isinstance(copy["progress"], dict):
+        copy["progress"] = dict(copy["progress"])
+    return copy
+
+
 def get(job_id: str) -> dict | None:
     with _lock:
         job = _jobs.get(job_id)
-        return dict(job) if job else None
+        return _copy_job(job) if job else None
 
 
 def list_jobs() -> list[dict]:
     with _lock:
-        return [dict(j) for j in _jobs.values()]
+        return [_copy_job(j) for j in _jobs.values()]
