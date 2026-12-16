@@ -12,10 +12,12 @@
   ],
   "excluded_docs": [],
   "settings": {
-    "auto_clean_days": 0
+    "auto_clean_days": 30
   },
   "conversations": {
     "default": {
+      "title": "",
+      "pinned": false,
       "messages": [],
       "active_docs": [],
       "primary_docs": [],
@@ -23,6 +25,8 @@
       "updated_at": 1797097994.6507509
     },
     "99a30fa57bf148489194f9b3e430ef6c": {
+      "title": "",
+      "pinned": false,
       "messages": [],
       "active_docs": [],
       "primary_docs": [],
@@ -30,6 +34,8 @@
       "updated_at": 1793521945.139821
     },
     "5d9c058a95264d3b91dde4efdc2eb748": {
+      "title": "",
+      "pinned": false,
       "messages": [
         {
           "role": "user",
@@ -45,39 +51,9 @@
       "last_used_docs": [],
       "updated_at": 1793522098.440955
     },
-    "803ada71564249d4ab04324d4e6efc56": {
-      "messages": [
-        {
-          "role": "user",
-          "content": "hi"
-        },
-        {
-          "role": "assistant",
-          "content": "Hi there! How can I help you with your documents today?"
-        },
-        {
-          "role": "user",
-          "content": "can you give me the abstract of the paper direct preference optimization"
-        },
-        {
-          "role": "assistant",
-          "content": "Based on the retrieved context, here is the abstract of the paper **\"Direct Preference Optimization\"** [Source 1]:\n\n> \"While large-scale unsupervised language models (LMs) learn broad world knowledge and some reasoning skills, achieving precise control of their behavior is difficult due to the completely unsupervised nature of their training. Existing methods for gaining such steerability collect human labels of the relative quality of model generations and fine-tune the unsupervised LM to align with these preferences, often with reinforcement learning from human feedback (RLHF). However, RLHF is a complex and often unstable procedure, first fitting a reward model that reflects the human preferences, and then fine-tuning the large unsupervised LM using reinforcement learning to maximize this estimated reward without drifting too far from the original model. In this paper we introduce a new parameterization of the reward model in RLHF that enables extraction of the corresponding optimal policy in closed form, allowing us to solve the standard RLHF problem with only a simple classification loss. The resulting algorithm, which we call **Direct Preference Optimization (DPO)**, is stable, performant, and computationally lightweight, eliminating the need for sampling from the LM during fine-tuning or performing significant hyperparameter tuning. Our experiments show that DPO can fine-tune LMs to align with human preferences as well as or better than existing methods. Notably, fine-tuning with DPO exceeds PPO-based RLHF in ability to control sentiment of generations, and matches or improves response quality in summarization and single-turn dialogue while being substantially simpler to implement and train.\"\n\n---\n\n**Key points covered in the abstract:**\n- DPO is a new algorithm that removes the need for sampling from the language model and reduces hyperparameter tuning.\n- It uses a new parameterization of the reward model to extract the optimal policy in closed form, solving RLHF with a simple classification loss.\n- DPO matches or improves upon existing methods in several benchmarks (sentiment control, summarization, and single-turn dialogue)."
-        },
-        {
-          "role": "user",
-          "content": "thank you"
-        },
-        {
-          "role": "assistant",
-          "content": "You're welcome! Let me know if you need any further help with your files."
-        }
-      ],
-      "active_docs": [],
-      "primary_docs": [],
-      "last_used_docs": [],
-      "updated_at": 1794137771.4573963
-    },
     "3797b8b6382443af92a429cb8dd84a7b": {
+      "title": "",
+      "pinned": false,
       "messages": [
         {
           "role": "user",
@@ -126,6 +102,8 @@
       "updated_at": 1794932373.365993
     },
     "e9a06459e5284ba39a75dcec26db0ed9": {
+      "title": "",
+      "pinned": false,
       "messages": [
         {
           "role": "user",
@@ -174,23 +152,9 @@
       "updated_at": 1795269208.7372665
     },
     "9a4150cbc2cc42cc9549575ce60607f5": {
+      "title": "",
+      "pinned": false,
       "messages": [
-        {
-          "role": "user",
-          "content": "nội dung của file 2312.100997v5 là gì"
-        },
-        {
-          "role": "assistant",
-          "content": "The file name in your question (\"2312.100997v5\") appears to have an extra digit — the document in your folder is **2312.10997v5.pdf**. Based on the retrieved context, here is what it is:\n\n**It is the survey paper \"Retrieval-Augmented Generation for Large Language Models: A Survey\"** by Yunfan Gao, Yun Xiong, Xinyu Gao, Kangxiang Jia, Jinliu Pan, Yuxi Bi, Yi Dai, Jiawei Sun, Meng Wang, and Haofen Wang (Tongji University / Fudan University) [Source 11].\n\nPer its abstract, the paper:\n- Notes that LLMs face challenges such as **hallucination, outdated knowledge, and non-transparent, untraceable reasoning processes**, and presents RAG as a promising solution by incorporating knowledge from external databases [Source 12].\n- Offers a detailed examination of the progression of RAG paradigms: **Naive RAG, Advanced RAG, and Modular RAG** [Source 12].\n- Scrutinizes the tripartite foundation of RAG frameworks: **retrieval, generation, and augmentation** techniques, highlighting state-of-the-art technologies for each [Source 12].\n- Introduces an up-to-date **evaluation framework and benchmark**, and closes by outlining current challenges and prospective research directions [Source 12].\n- Index terms: large language model, retrieval-augmented generation, natural language processing, information retrieval [Source 10].\n\nStructural details visible in the retrieved fragments:\n- Fig. 1 is a \"Technology tree of RAG research,\" covering pre-training, fine-tuning, and inference stages [Source 2]; Fig. 2 illustrates the RAG process for question answering in 3 steps (indexing, retrieval, generation) [Source 3]; Fig. 3 compares the three RAG paradigms [Source 4]; Fig. 5 covers retrieval augmentation processes (iterative, recursive, etc.) [Source 5]; Fig. 6 summarizes the RAG ecosystem [Source 13].\n- Section \"B. Indexing Optimization\" discusses chunking strategies (e.g., fixed token splits of 100/256/512, recursive splits, sliding window, Small2Big), metadata attachments (page number, file name, author, category, timestamp; Reverse HyDE), structural indexes, hierarchical index structures, and knowledge-graph indexes (e.g., KGP) [Source 7][Source 8][Source 6][Source 9].\n\nCaveat: the retrieved context contains only fragments of this document (the abstract, metadata, some figures, and part of the indexing section), so this is not a full section-by-section summary. If you want a complete overview, I can pull a whole-document summary."
-        },
-        {
-          "role": "user",
-          "content": "đâu là phương pháp họ thấy hiệu quả nhất"
-        },
-        {
-          "role": "assistant",
-          "content": "Theo nội dung hiện có, tôi **không tìm thấy** câu trả lời trực tiếp: bài khảo sát không dùng ngôn ngữ \"phương pháp hiệu quả nhất\" để xếp hạng một phương pháp duy nhất, ít nhất là trong các đoạn đã truy xuất.\n\nNhững gì bằng chứng hỗ trợ:\n\n- Bài khảo sát trình bày sự tiến hoá của RAG qua **ba paradigm: Naive RAG, Advanced RAG và Modular RAG**, và phân tích các thành phần \"Retrieval\", \"Generation\", \"Augmentation\" [Source 3], [Source 14]. Đây là mô tả mang tính phân loại/lịch sử, không phải bảng xếp hạng hiệu năng.\n- Bài cũng nêu rằng mục tiêu là \"assess the strengths and weaknesses of various approaches in their respective contexts\" — tức là đánh giá điểm mạnh/yếu theo từng bối cảnh, chứ không tuyên bố một phương pháp tốt nhất chung [Source 13].\n- Về phần đánh giá, phần tóm tắt đóng góp nói bài bao phủ \"26 tasks, nearly 50 datasets\", các benchmark và công cụ đánh giá [Source 10]. Tuy nhiên chi tiết so sánh hiệu năng giữa các phương pháp không có trong các đoạn truy xuất được.\n\nHai lưu ý về giới hạn bằng chứng:\n- Các đoạn tôi thấy chủ yếu là trang bìa, abstract, phần giới thiệu và danh mục tài liệu tham khảo (và phần REFERENCES còn bị cắt, mới hiển thị 5/7 chunks) [Source 9]. Các mục như III. RETRIEVAL, VI. Evaluation chỉ xuất hiện ở dạng mở đầu rất ngắn [Source 4], [Source 10].\n- Vì vậy, tôi chưa thể khẳng định bài báo \"không có\" phần so sánh nào; chỉ có thể nói rằng nó không nằm trong ngữ cảnh tôi đã đọc. Nếu bạn muốn, tôi có thể đọc trực tiếp các mục liên quan (ví dụ phần Evaluation/Experiments) trong 2312.10997v5.pdf để tìm xem có bảng so sánh hay kết luận \"best-performing\" nào không.\n\nNếu bạn đang tìm \"phương pháp được khuyến nghị nhất\" theo nghĩa thực tiễn (dựa trên hiểu biết chung, **không** phải trích từ bài báo): các khảo sát RAG thường cho rằng **Modular RAG** (kết hợp nhiều module retrieval/augmentation, ví dụ hybrid retrieval + reranking + query rewriting) thường linh hoạt và cho kết quả tốt"
-        },
         {
           "role": "user",
           "content": "được"
@@ -246,56 +210,163 @@
         {
           "role": "assistant",
           "content": "Đúng rồi — mình **không** có quyền truy cập tool web search trong workspace này. Mình chỉ đọc được nội dung trong folder tài liệu của bạn (như file 2312.10997v5.pdf vừa nãy), nên các câu hỏi kiểu \"hiện nay hầu hết hệ thống có dùng query rewriting không\" thì mình chỉ trả lời được dựa trên tài liệu có sẵn, hoặc nêu rõ là hiểu biết chung chứ không tra cứu trực tuyến được.\n\nNếu bạn muốn thông tin cập nhật từ web, bạn cần tự tra (hoặc dùng một trợ lý có bật web search). Còn trong folder, cứ hỏi mình nhé!"
+        },
+        {
+          "role": "user",
+          "content": "bạn thử lại xem"
+        },
+        {
+          "role": "assistant",
+          "content": "Mình đã thử lại và vẫn **không có quyền truy cập web search** — chỉ đọc được tài liệu trong folder của bạn thôi. Nếu bạn muốn, mình có thể tìm trong folder xem có tài liệu nào nói về query rewriting/optimization hiện nay không nhé!"
+        },
+        {
+          "role": "user",
+          "content": "tôi đã bật rồi đó"
+        },
+        {
+          "role": "assistant",
+          "content": "Mình hiểu là bạn đã bật, nhưng phía mình thực sự vẫn không thấy tool web search khả dụng — nên mình không thể tra cứu trực tuyến trong phiên này. Có thể cần kiểm tra lại cài đặt/kết nối ở phía workspace.\n\nTrong lúc đó, mình vẫn đọc được tài liệu trong folder của bạn. Bạn muốn mình tìm trong đó xem có nội dung nào về query rewriting/optimization không?"
+        },
+        {
+          "role": "user",
+          "content": "vậy tìm thông tin ngoài xem"
+        },
+        {
+          "role": "assistant",
+          "content": "Có — tài liệu **2312.10997v5.pdf** (bài survey \"Retrieval-Augmented Generation for Large Language Models: A Survey\") có nội dung trực tiếp về query optimization, gồm cả query rewriting. Dưới đây là những gì context hiện có:\n\n**Vì sao cần tối ưu query (Naive RAG)**\n- Vấn đề chính của Naive RAG là dựa trực tiếp vào query gốc của người dùng để retrieval; đặt câu hỏi chính xác, rõ ràng là khó, và query thiếu cân nhắc dẫn đến hiệu quả retrieval kém. Khó khăn khác là độ mơ hồ/đa nghĩa của ngôn ngữ — ví dụ mô hình không phân biệt được \"LLM\" là *large language model* hay *Master of Laws* trong ngữ cảnh pháp lý [Source 2].\n\n**1) Query Expansion**\n- *Multi-Query*: dùng prompt engineering để LLM mở rộng query thành nhiều query rồi thực thi song song; việc mở rộng không ngẫu nhiên mà được thiết kế có chủ đích [Source 2].\n- *Sub-Query*: sinh các sub-question cần thiết để bổ sung ngữ cảnh và trả lời đầy đủ câu hỏi gốc; một câu hỏi phức tạp có thể được phân rã thành chuỗi câu hỏi đơn giản hơn bằng least-to-most prompting [92] [Source 3].\n- *Chain-of-Verification (CoVe)*: các query đã mở rộng được LLM kiểm chứng nhằm giảm hallucination; query đã kiểm chứng thường có độ tin cậy cao hơn [93] [Source 3].\n\n**2) Query Transformation** — cốt lõi là retrieve theo query đã biến đổi thay vì query gốc [Source 3]\n- *Query Rewrite*: prompt LLM viết lại query; ngoài LLM còn dùng các mô hình ngôn ngữ nhỏ chuyên biệt như RRR (Rewrite-retrieve-read) [7]. Triển khai query rewrite tại Taobao, gọi là BEQUE [9], đã \"notably enhanced recall effectiveness for long-tail queries, resulting in a rise in GMV\" [Source 1].\n- *HyDE* [11]: sinh hypothetical documents (coi như câu trả lời giả định cho query gốc), tập trung vào embedding similarity giữa answer–answer thay vì query–query [Source 1].\n- *Step-back Prompting* [10]: trừu tượng hóa query gốc thành câu hỏi khái niệm mức cao (step-back question); trong RAG, cả step-back question và query gốc đều được dùng để retrieval và cả hai kết quả đều là cơ sở"
         }
       ],
-      "active_docs": [
-        "2312.10997v5.pdf"
-      ],
-      "primary_docs": [
-        "2312.10997v5.pdf",
-        "2401.18059v1.pdf"
-      ],
+      "active_docs": [],
+      "primary_docs": [],
       "last_used_docs": [],
-      "updated_at": 1797137760.1837225
+      "updated_at": 1797149568.318967
     },
     "f5782703f4da4f53aaf6d066776f335f": {
+      "title": "",
+      "pinned": false,
       "messages": [],
       "active_docs": [],
       "primary_docs": [],
       "last_used_docs": [],
       "updated_at": 1795325166.4199286
     },
-    "conv-test": {
+    "70ca69d21aae4404a0c90482328312bf": {
+      "title": "",
+      "pinned": false,
       "messages": [
         {
           "role": "user",
-          "content": "alpha cost"
+          "content": "alo"
         },
         {
           "role": "assistant",
-          "content": "alpha costs 1."
+          "content": "Alo! 👋 I'm here to help with your document workspace—ask me anything about your folder."
+        },
+        {
+          "role": "user",
+          "content": "bạn tên là gì"
+        },
+        {
+          "role": "assistant",
+          "content": "Mình là trợ lý AI của workspace tài liệu này, chưa có tên riêng cụ thể. Bạn cứ gọi mình là trợ lý nhé! Cần gì về thư mục tài liệu của bạn cứ hỏi mình. 😊"
+        },
+        {
+          "role": "user",
+          "content": "uk vậy bạn tên là Tellar nhé"
+        },
+        {
+          "role": "assistant",
+          "content": "Tên Tellar nghe hay đấy! 😊 Cảm ơn bạn đã đặt tên cho mình. Giờ bạn cần mình giúp gì về thư mục tài liệu không?"
         }
       ],
       "active_docs": [],
       "primary_docs": [],
       "last_used_docs": [],
-      "updated_at": 1795488888.8031354
+      "updated_at": 1797150285.1063716
     },
-    "c6a6093e09bc4d06ad8465472c8c0b20": {
+    "ca93fb9fdd694f028431e98a150cbe1b": {
+      "title": "",
+      "pinned": false,
       "messages": [
         {
           "role": "user",
-          "content": "mô thức IRAC là gì"
+          "content": "bạn tên là gì"
         },
         {
           "role": "assistant",
-          "content": "The retrieved context does not include the concept or definition of the IRAC methodology. To answer your question, I can consult one of the available documents. Based on the document names, would you like me to look in `sample.pdf` or `sample.docx`? I will report the content and cite sources exactly as written.\n\nIf you prefer, I can also provide a brief external explanation."
+          "content": "Mình là trợ lý tài liệu của workspace này, chưa có tên riêng cụ thể — bạn cứ gọi mình là trợ lý nhé. Bạn muốn hỏi gì về thư mục tài liệu của mình không?"
+        },
+        {
+          "role": "user",
+          "content": "bạn viết Phạm Hy Hiếu là ai ko"
+        },
+        {
+          "role": "assistant",
+          "content": "Mình đã tìm trong toàn bộ tài liệu của thư mục này (các tìm kiếm chính xác \"Phạm Hy Hiếu\", \"Hy Hieu\", \"Hieu\", \"Pham\" đều trả về 0 kết quả trong phạm vi đã quét), và **không có thông tin nào về người tên Phạm Hy Hiếu**.\n\nCác tài liệu hiện có thuộc các chủ đề rất khác nhau: hướng dẫn sử dụng HONOR Watch GS Pro, khảo sát về Retrieval-Augmented Generation (2312.10997v5.pdf), Chameleon (2405.09818v1.pdf), báo cáo tài chính Netflix/Nike, brochure trường học, tài liệu về Pew Research, v.v. — không tài liệu nào chứa tên này.\n\nVì vậy mình không thể trả lời \"Phạm Hy Hiếu là ai\" dựa trên tài liệu. Nếu bạn cho mình biết thêm ngữ cảnh (ví dụ tên này xuất hiện ở đâu, trong lĩnh vực nào), mình có thể tìm trên web để tra cứu — mình chưa tự tìm vì tên riêng như vậy rất dễ trùng và có thể dẫn tới thông tin sai người."
+        },
+        {
+          "role": "user",
+          "content": "tìm trên internet đi"
+        },
+        {
+          "role": "assistant",
+          "content": "# Phạm Hy Hiếu là ai?\n\n**Lưu ý trước:** Trong các tài liệu có sẵn ở thư mục này, không có tài liệu nào nhắc đến Phạm Hy Hiếu — toàn bộ thông tin dưới đây đến từ kết quả tìm kiếm trên internet, không phải từ file của bạn.\n\n## Tóm tắt\nPhạm Hy Hiếu (sinh năm 1992) là tiến sĩ khoa học máy tính người Việt, được biết đến như một trong những chuyên gia trẻ hàng đầu Việt Nam về trí tuệ nhân tạo, với kinh nghiệm tại Google Brain, xAI (của Elon Musk), OpenAI, và hiện về nước làm việc trong lĩnh vực ngân hàng ([24h.com.vn](https://www.24h.com.vn/cong-nghe-thong-tin/pham-hy-hieu-chang-trai-9x-co-bai-phat-bieu-ve-ai-dang-gay-sot-mxh-la-ai-c55a1818198.html); [Tuổi Trẻ](https://tuoitre.vn/pham-hy-hieu-nguoi-viet-tre-trong-bo-nao-google-muon-vuon-xa-voi-tri-tue-nhan-tao-can-gi-20210221223859983.htm)).\n\n## Học vấn\n- Sinh năm 1992, cựu học sinh Trường Phổ thông Năng khiếu, Đại học Quốc gia TP.HCM; giành **huy chương bạc Olympic Toán học Quốc tế (IMO) năm 2009**; trước đó (lớp 6) từng đạt huy chương vàng Olympic Toán Tiểu học Quốc tế ([cafef.vn](https://m.cafef.vn/tien-si-ai-nguoi-viet-sn-1992-roi-ong-lon-cong-nghe-my-ve-lam-giam-doc-tre-nhat-trong-dan-lanh-dao-ngan-hang-top-viet-nam-188260913131452776.chn); [thevietmedia.net](https://thevietmedia.net/pham-hy-hieu-openai-burnout-vietnam)).\n- Năm 2011, được 5 trường đại học hàng đầu Mỹ cấp học bổng toàn phần, chọn học Khoa học Máy tính tại **Stanford**; tốt nghiệp loại giỏi năm 2015 và nhận **Giải thưởng Ben Wegbreit** cho luận văn danh dự xuất sắc nhất khóa ([cafef.vn](https://m.cafef.vn/tien-si-ai-nguoi-viet-sn-1992-roi-ong-lon-cong-nghe-my-ve-lam-giam-doc-tre-nhat-trong-dan-lanh-dao-ngan-hang-top-viet-nam-188260913131452776.chn); [ctsv.uit.edu.vn](https://ctsv.uit.edu.vn/bai-viet/talkshow-4-gioi-thieu-dien-gia-ts-pham-hy-hieu-thanh-vien-phat-trien-grok-3)).\n- Tiến sĩ ngành **Học máy và Ngôn ngữ học tính toán** tại **Carnegie Mellon** (2017–2021), là sinh viên đầu tiên được Google Brain tài trợ toàn bộ học phí và hạ tầng tính toán tại đây ([ctsv.uit.edu.vn](https://ctsv.uit.edu.vn/bai-viet/talkshow-4-gioi-thieu-dien-gia-ts-pham-hy-hieu-thanh-vien-phat-trien-grok-3); [Znews](https://znews.vn/tien-si-viet-roi-openai-vi-kiet-suc-dua-gia-dinh-ve-nuoc-post1630566.html)).\n\n## Sự nghiệp\n- Nghiên cứu sinh/ nhà nghiên cứu tại **Google Brain** (2020–2023); là đồng tác giả bài báo **ENAS (Efficient Neural Architecture Search via Parameter Sharing)** với Quoc V. Le (Lê Viết Quốc) và Jeff Dean — công trình giảm chi phí tìm kiếm kiến trúc mạng nơ-ron xuống khoảng 1.000 lần ([thevietmedia.net](https://thevietmedia.net/pham-hy-hieu-openai-burnout-vietnam); [cafef.vn](https://cafef.vn/forbes-30-under-30-viet-nam-pham-hy-hieu-ai-bao-thich-choi-game-doc-ngon-tinh-kiem-hiep-thi-khong-the-lam-duoc-nhung-dieu-quan-trong-20200610074311839.chn)).\n- Năm 2020, được **Forbes Vietnam** vinh danh trong danh sách **\"30 Under 30\"** ([Tuổi Trẻ](https://tuoitre.vn/pham-hy-hieu-nguoi-viet-tre-trong-bo-nao-google-muon-vuon-xa-voi-tri-tue-nhan-tao-can-gi-20210221223859983.htm); [cafef.vn](https://cafef.vn/forbes-30-under-30-viet-nam-pham-hy-hieu-ai-bao-thich-choi-game-doc-ngon-tinh-kiem-hiep-thi-khong-the-lam-duoc-nhung-dieu-quan-trong-20200610074311839.chn)).\n- **Phó giáo sư kiêm nhiệm** tại Khoa Kỹ thuật Điện, Đại học Quốc gia Singapore (4/2021–3/2023) ([ctsv.uit.edu.vn](https://ctsv.uit.edu.vn/bai-viet/talkshow-4-gioi-thieu-dien-gia-ts-pham-hy-hieu-thanh-vien-phat-trien-grok-3); [24h.com.vn](https://www.24h.com.vn/cong-nghe-thong-tin/pham-hy-hieu-chang-trai-9x-co-bai-phat-bieu-ve-ai-dang-gay-sot-mxh-la-ai-c55a1818198.html)).\n- Nhà nghiên cứu tại **Augment Computing** (3/2023–7/2024), góp phần đưa công ty đạt định giá 1 tỉ USD ([ctsv.uit.edu.vn](https://ctsv.uit.edu.vn/bai-viet/talkshow-4-gioi-thieu-dien-gia-ts-pham-hy-hieu-thanh-vien-phat-trien-grok-3)).\n- Từ **8/2024**, thành viên kỹ thuật tại **xAI**, tham gia tối ưu hóa nhân attention (attention kernel) cho mô hình **Grok-3** ([ctsv.uit.edu.vn](https://ctsv.uit.edu.vn/bai-viet/talkshow-4-gioi-thieu-dien-gia-ts-pham-hy-hieu-thanh-vien-phat-trien-grok-3); [24h.com.vn](https://www.24h.com.vn/cong-nghe-thong-tin/pham-hy-hieu-chang-trai-9x-co-bai-phat-bieu-ve-ai-dang-gay-sot-mxh-la-ai-c55a1818198.html)).\n- Sau đó chuyển sang **OpenAI** làm nghiên cứu phát triển chip AI; tháng 2/2026 rời OpenAI với lý do kiệt sức và sức khỏe tâm thần suy giảm, đưa gia đình về Việt Nam ([Znews](https://znews.vn/tien-si-viet-roi-openai-vi-kiet-suc-dua-gia-dinh-ve-nuoc-post1630566.html); [thevietmedia.net](https://thevietmedia.net/pham-hy-hieu-openai-burnout-vietnam)).\n- Tháng 5/2025, trở thành **giáo sư thỉnh giảng** tại Đại học Quốc gia TP.HCM ([Znews](https://znews.vn/tien-si-viet-roi-openai-vi-kiet-suc-dua-gia-dinh-ve-nuoc-post1630566.html)).\n- Đầu năm 2026, về nước đảm nhiệm vị trí **Giám đốc Khối Chuyển đổi Trí tuệ Nhân tạo tại Techcombank** ([cafef.vn](https://"
         }
       ],
       "active_docs": [],
-      "primary_docs": [],
+      "primary_docs": [
+        "NYU_graduate.pdf",
+        "honor_watch_gs_pro.pdf",
+        "2312.10997v5.pdf"
+      ],
       "last_used_docs": [],
-      "updated_at": 1795712670.0766008
+      "updated_at": 1797152914.2061756
+    },
+    "3a5e404c4a4541d88f9429e066f66239": {
+      "title": "",
+      "pinned": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "tài sản hiện tại của elon musk"
+        },
+        {
+          "role": "assistant",
+          "content": "**Trả lời ngắn:** Không có tài liệu nào trong thư mục này nói về tài sản của Elon Musk — toàn bộ ngữ cảnh tra được chỉ gồm báo cáo tài chính doanh nghiệp (NIKE, Netflix, Godfrey Phillips), hướng dẫn đồng hồ HONOR và các PDF học thuật/tư vấn, không có thông tin nào về Elon Musk.\n\n**Kết quả tra cứu web (không phải từ tài liệu của bạn):**\n\nCác nguồn web không thống nhất, vì con số phụ thuộc vào ngày và phương pháp định giá của từng bảng xếp hạng:\n\n- **Bloomberg Billionaires Index:** ~1,05 nghìn tỷ USD vào ngày 7/10/2026, đưa Musk trở lại vị trí người giàu nhất thế giới [Source 16, https://www.linkedin.com/posts/adriaanrainsobotha_elon-musk-is-a-trillionaire-again-bloombergs-activity-7513939697153441792-xhBh]\n- **Forbes Real-Time:** ~816,9 tỷ USD (25/11/2026); Bloomberg đặt ~813 tỷ USD cùng thời điểm [Source 17, https://www.ibtimes.com.au/elon-musk-richest-person-billionaire-ranking-1879547]\n- **StatsPanda (dẫn Bloomberg):** 1,02 nghìn tỷ USD tại mốc 7/10/2026, 966,5 tỷ USD ngày 13/10/2026; đỉnh ~1,32 nghìn tỷ USD ngày 16/6/2026 sau IPO của SpaceX [Source 18, https://www.statspanda.com/blog/elon-musk-net-worth-history-2026]\n- **Cơ cấu tài sản:** chủ yếu là cổ phần SpaceX và Tesla — ví dụ SpaceX (~767 tỷ USD) + Tesla (~284 tỷ USD) chiếm hơn 95% tổng tài sản theo một nguồn [Source 15, https://moneymint.co.in/elon-musk-net-worth]\n\n**Lưu ý về độ tin cậy:**\n- Phần lớn các kết quả trên là blog/tổng hợp thứ cấp, không phải báo cáo gốc của Forbes/Bloomberg, và các con số chênh lệch rất lớn giữa các nguồn.\n- Đây là \"tài sản ròng\" (net worth) ước tính theo giá thị trường, không phải \"tài sản hiện tại\" (current assets) theo nghĩa kế toán như trong bảng cân đối kế toán.\n- Nếu cần con số chính thức và cập nhật, hãy xem trực tiếp Forbes Real-Time Billionaires hoặc Bloomberg Billionaires Index."
+        },
+        {
+          "role": "user",
+          "content": "tài sản của mark xoăn"
+        },
+        {
+          "role": "assistant",
+          "content": "**Lưu ý trước tiên:** Không có tài liệu nào trong thư mục bạn cung cấp nói về Mark Zuckerberg (\"Mark Xoăn\") hay khối tài sản của ông. Các tài liệu ở đây là sổ tay đồng hồ HONOR, ghi chú workshop, báo cáo 10-K của Netflix (2015) và Nike (2021), brochure PwC, v.v. — nên phần trả lời dưới đây hoàn toàn dựa trên kết quả tìm kiếm web, không phải từ tài liệu của bạn.\n\n**Tài sản của Mark Zuckerberg theo các nguồn web:**\n\n- **Nguồn gốc tài sản:** Gần như toàn bộ tài sản đến từ cổ phần Meta Platforms (công ty mẹ Facebook, WhatsApp, Instagram); ông nắm khoảng **13% cổ phần Meta**, chiếm phần lớn khối tài sản ròng — theo Bloomberg Billionaires Index [genk.vn](https://genk.vn/mark-zuckerberg-bat-ngo-ban-co-phieu-sau-cu-tang-172-20231206080656219.chn) và [VnEconomy](https://vneconomy.vn/nho-metaverse-tai-san-cua-mark-zuckerberg-lan-dau-vuot-200-ty-usd.htm).\n- **Các mốc giá trị (số liệu thay đổi liên tục theo giá cổ phiếu):**\n  - Cuối 2023: khoảng **117,7 tỷ USD** [genk.vn](https://genk.vn/mark-zuckerberg-bat-ngo-ban-co-phieu-sau-cu-tang-172-20231206080656219.chn), [Tuổi Trẻ](https://tuoitre.vn/co-phieu-meta-but-pha-172-ti-phu-zuckerberg-lan-dau-ban-ra-sau-2-nam-20231206144627573.htm)\n  - Tháng 3/2024: khoảng **182 tỷ USD**, sau đó **174 tỷ USD** (12/3/2024) [Kompas](https://tekno.kompas.com/read/2024/03/13/09030077/mark-zuckerberg-makin-tajir-melintir-sekian-kekayaannya-sekarang)\n  - Tháng 10/2024: lần đầu vượt **200 tỷ USD (201 tỷ USD)**, tăng khoảng 78 tỷ USD từ đầu năm và vượt Jeff Bezos để thành người giàu thứ 2 thế giới [VnEconomy](https://vneconomy.vn/nho-metaverse-tai-san-cua-mark-zuckerberg-lan-dau-vuot-200-ty-usd.htm), [Người Quan Sát](https://nguoiquansat.vn/tai-san-tang-vot-78-ty-usd-ty-phu-mark-zuckerberg-vuot-jeff-bezos-tro-thanh-nguoi-giau-thu-2-the-gioi-163761.html)\n- **Các nguồn thu/hoạt động khác:** ông bán cổ phiếu (ví dụ 682.000 cổ phiếu trong tháng 11/2023, trị giá khoảng 185 triệu USD) để tài trợ cho nghiên cứu khoa học, đầu tư tài chính và đầu tư mạo hiểm [Tuổi Trẻ](https://tuoitre.vn/co-phieu-meta-but-pha-172-ti-phu-zuckerberg-lan-dau-ban-ra-sau-2-nam-20231206144627573.htm); quỹ từ thiện Chan Zuckerberg Initiative cũng bán cổ phiếu [genk.vn](https://genk.vn/mark-zuckerberg-bat-ngo-ban-co-phieu-sau-cu-tang-172-20231206080656219.chn).\n- Một số bài viết còn nhắc tới bất động sản cá nhân và các khoản đầu tư/quỹ AI [iot-board.blastone.com](https://iot-board.blastone.com/article/how-much-is-mark-zuckerberg-s-net-worth-in-2024-the-full-breakdown-of-s-wealth-empire) — tuy nhiên các con số chi tiết trong bài này không được kiểm chứng chéo, nên chỉ nên xem là tham khảo.\n\n**Cảnh báo:** Đây là số liệu tại các thời điểm khác nhau và biến động mạnh theo giá cổ phiếu META; để có con số hiện tại chính xác, nên tra trực tiếp Bloomberg Billionaires Index hoặc Forbes. Nếu bạn muốn biết thông tin về \"tài sản\" trong một tài liệu cụ thể trong thư mục (ví dụ bảng *Content Assets* của Netflix hay *Property, Plant and Equipment* của Nike), mình có thể trích dẫn từ chính tài liệu đó."
+        },
+        {
+          "role": "user",
+          "content": "duckduckgo hiện nay do công ty nào quản lý, định giá công ty"
+        },
+        {
+          "role": "assistant",
+          "content": "## Ai quản lý DuckDuckGo hiện nay\n\n**DuckDuckGo là công ty tư nhân, độc lập, không thuộc sở hữu của công ty mẹ nào.**\n\n- Pháp nhân vận hành là **Duck Duck Go, Inc.**, một công ty cổ phần tư nhân (không niêm yết, không có mã cổ phiếu), đứng đầu cấu trúc sở hữu của chính nó — không có công ty mẹ bên trên ([revenuememo.com](https://www.revenuememo.com/p/who-owns-duckduckgo); [tavily.com](https://tavily.com/knowledge/company/x1guBdtkKRjK)).\n- Công ty độc lập từ khi thành lập năm **2008**, do **Gabriel Weinberg** sáng lập và hiện vẫn là CEO. DuckDuckGo tự nêu rằng công ty được **đa số cổ phần do Weinberg và các thành viên trong đội ngũ nắm giữ** ([revenuememo.com](https://www.revenuememo.com/p/who-owns-duckduckgo); [proton.me](https://proton.me/zh/blog/duckduckgo)).\n- **Google, Microsoft** và các ông lớn công nghệ khác **không sở hữu cổ phần** nào, dù tin đồn này vẫn tồn tại ([revenuememo.com](https://www.revenuememo.com/p/who-owns-duckduckgo)).\n- Nhà đầu tư tổ chức bên ngoài chính là **Union Square Ventures** (nhà đầu tư bên ngoài nền tảng/đầu tiên); một số nguồn cũng nhắc **OMERS Ventures** ([revenuememo.com](https://www.revenuememo.com/p/who-owns-duckduckgo); [canborsa.com](https://canborsa.com/en/company/duckduckgo/valuation)).\n- Trụ sở: **Paoli, Pennsylvania, Mỹ** ([tavily.com](https://tavily.com/knowledge/company/x1guBdtkKRjK)).\n\n## Định giá công ty\n\nĐây là phần **không có con số chính thức** — DuckDuckGo chưa từng công bố định giá. Các nguồn đưa ra những con số rất khác nhau, đều là ước tính:\n\n| Nguồn | Định giá ước tính | Ghi chú |\n|---|---|---|\n| [canborsa.com](https://canborsa.com/en/company/duckduckgo/valuation) | **180 triệu USD** | Mốc tháng 1/2025; tổng vốn gọi được 10 triệu USD qua 2 vòng |\n| [caplight.com](https://www.caplight.com/company/duckduckgo) | **74,8 triệu USD** | Ước tính dựa trên dữ liệu vòng gọi vốn |\n| [theworlddata.com](https://theworlddata.com/top-duckduckgo-searches-in-us) | **904 triệu USD** | Ước tính cho năm 2023; tổng vốn 113 triệu USD |\n| [revenuememo.com](https://www.revenuememo.com/p/who-owns-duckduckgo) | \"hàng trăm triệu USD\" | Mốc từ thị trường thứ cấp, **không phải** số liệu công ty công bố |\n\nLưu ý về độ tin cậy: chính các nguồn theo dõi thị trường thứ cấp thừa nhận các mốc này chỉ mang tính tham khảo, hình thành từ giao dịch cổ phần tư nhân chứ không phải công bố của công ty ([revenuememo.com](https://www.revenuememo.com/p/who-owns-duckduckgo)). Các mốc chỉ thay đổi khi có vòng gọi vốn mới, giao dịch thứ cấp hoặc đề nghị mua lại ([canborsa.com](https://canborsa.com/en/company/duckduckgo/valuation)).\n\nCác chỉ số tài chính có thể kiểm chứng hơn: DuckDuckGo cho biết đã **có lãi từ năm 2014**, doanh thu **hơn 25 triệu USD (2018)** và **trên 100 triệu USD (2021)**, xử lý khoảng **3 tỷ lượt tìm kiếm mỗi tháng** ([revenuememo.com](https://www.revenuememo.com/p/who-owns-duckduckgo); [canborsa.com](https://canborsa.com/en/company/duckduckgo/valuation)).\n\n---\n\n**Về tài liệu trong thư mục của bạn:** không có tài liệu nào trong danh sách (các báo cáo thường niên NIKE/Netflix, tài liệu MMDetection, hướng dẫn đồng hồ HONOR, brochure tuyển sinh, báo cáo PwC/Pew…) đề cập tới DuckDuckGo hay cấu trúc sở hữu của nó. Toàn bộ thông tin trên là từ kết quả tìm kiếm web, không phải từ tài liệu cục bộ."
+        },
+        {
+          "role": "user",
+          "content": "thank you"
+        },
+        {
+          "role": "assistant",
+          "content": "You're welcome! 😊 If you have more questions about your document folder—or anything else—just ask."
+        }
+      ],
+      "active_docs": [],
+      "primary_docs": [
+        "honor_watch_gs_pro.pdf",
+        "mmdetection-readthedocs-io-en-v2.18.0.pdf",
+        "afe620b9beac86c1027b96d31d396407.pdf"
+      ],
+      "last_used_docs": [],
+      "updated_at": 1797437641.7487133
     }
   }
 }

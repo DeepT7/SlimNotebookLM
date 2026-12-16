@@ -97,7 +97,7 @@ def search_text_handler(args: SearchTextArgs, ctx: ToolContext) -> dict:
 
     from qdrant_client.http import models
 
-    from app.core.config import QDRANT_COLLECTION
+    from app.retrieval.store import active_collection_name, collection_exists
 
     must = [
         models.FieldCondition(
@@ -118,6 +118,9 @@ def search_text_handler(args: SearchTextArgs, ctx: ToolContext) -> dict:
     scan_cap = max(limit * settings.retrieval.keyword_scan_factor, 500)
 
     client = get_client()
+    collection = active_collection_name()
+    if not collection_exists(client, collection):
+        return {"needle": needle, "matches": [], "scanned": 0, "truncated": False}
     matches: list[dict] = []
     seen: set[str] = set()
     scanned = 0
@@ -126,7 +129,7 @@ def search_text_handler(args: SearchTextArgs, ctx: ToolContext) -> dict:
 
     while scanned < scan_cap:
         points, next_offset = client.scroll(
-            collection_name=QDRANT_COLLECTION,
+            collection_name=collection,
             limit=min(256, scan_cap - scanned),
             offset=next_offset,
             with_payload=_PAYLOAD_FIELDS,

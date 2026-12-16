@@ -5,8 +5,8 @@ import re
 from app.core.config import (
     HISTORY_MAX_MESSAGES_CLASSIFY,
     MAX_TOKENS,
-    OPENROUTER_UTILITY_MODELS,
 )
+from app.core.providers import get_role_models
 from app.core.prompts import (
     build_condense_prompt,
     build_route_prompt,
@@ -22,7 +22,7 @@ def condense_question(question: str, history: list[dict]) -> str:
     prompt = build_condense_prompt(question, format_history(history))
     try:
         rewritten = _generate(
-            prompt, models=OPENROUTER_UTILITY_MODELS, max_tokens=MAX_TOKENS["condense"]
+            prompt, models=get_role_models("utility"), max_tokens=MAX_TOKENS["condense"]
         ).strip().strip('"').strip()
     except Exception as error:
         print(f"condense_question failed, using original question: {error}")
@@ -41,7 +41,7 @@ def classify_intent(query: str, history: list[dict] | None = None) -> str:
         return "chat"
     prompt = build_route_prompt(query, format_history(history or [], max_messages=HISTORY_MAX_MESSAGES_CLASSIFY))
     try:
-        raw = _generate(prompt, models=OPENROUTER_UTILITY_MODELS, max_tokens=MAX_TOKENS["classify_intent"]).lower()
+        raw = _generate(prompt, models=get_role_models("utility"), max_tokens=MAX_TOKENS["classify_intent"]).lower()
     except Exception as error:
         print(f"classify_intent failed, defaulting to question: {error}")
         return "question"

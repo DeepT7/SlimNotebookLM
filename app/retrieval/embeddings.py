@@ -1,6 +1,5 @@
-"""Embedding client: batched OpenRouter calls with retry (cache lives in ``embedding_cache_store``)."""
+"""Embedding client: provider-agnostic batched OpenAI-compatible calls with retry and auto-dim."""
 
-import os
 import re
 import threading
 import time
@@ -9,14 +8,17 @@ from dotenv import load_dotenv
 import requests
 from requests.adapters import HTTPAdapter
 
+from app.core import providers
 from app.core.config import (
     EMBED_BASE_DELAY,
     EMBED_MAX_RETRIES,
     EMBED_REQUEST_TIMEOUT,
-    OPENROUTER_BASE_URL,
+    EMBEDDING_DIM,
+    INDEX_DIR,
     OPENROUTER_EMBEDDING_MODEL,
     RETRYABLE_STATUS_CODES,
 )
+from app.retrieval.embedding_cache_store import get_embedding_cache
 
 load_dotenv()
 
@@ -42,13 +44,6 @@ def _get_session() -> requests.Session:
     return session
 
 
-def _openrouter_key() -> str:
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    if not api_key:
-        raise RuntimeError("Set OPENROUTER_API_KEY before using the OpenRouter provider.")
-    return api_key
-
-
 def _is_retryable(error: Exception) -> bool:
     """True for transient network errors and the configured retryable statuses."""
     if isinstance(error, _RETRYABLE_EXCEPTIONS):
@@ -57,17 +52,21 @@ def _is_retryable(error: Exception) -> bool:
     return bool(match) and int(match.group(1)) in RETRYABLE_STATUS_CODES
 
 
-def _embed_batch_openrouter(
+def _embed_batch_endpoint(
     texts: list[str],
-    model: str = OPENROUTER_EMBEDDING_MODEL,
+    endpoint: providers.ResolvedEndpoint,
 ) -> list[list[float]]:
-    """Embed a batch through OpenRouter's OpenAI-compatible embeddings endpoint."""
-    url = f"{OPENROUTER_BASE_URL}/embeddings"
-    headers = {
-        "Authorization": f"Bearer {_openrouter_key()}",
-        "Content-Type": "application/json",
-    }
-    payload = {"model": model, "input": texts}
+    """Embed a batch through any OpenAI-compatible ``/embeddings`` endpoint."""
+    if endpoint.requires_api_key and not endpoint.api_key:
+        if endpoint.provider_id == "openrouter" or endpoint.kind == "openrouter":
+            raise RuntimeError("Set OPENROUTER_API_KEY before using the OpenRouter provider.")
+        raise RuntimeError(f"API key required for embedding provider '{endpoint.provider_id}'.")
+
+    url = f"{endpoint.base_url.rstrip('/')}/embeddings"
+    headers = {"Content-Type": "application/json"}
+    if endpoint.api_key:
+        headers["Authorization"] = f"Bearer {endpoint.api_key}"
+    payload = {"model": endpoint.model, "input": texts}
 
     for attempt in range(MAX_RETRIES):
         try:
@@ -86,17 +85,51 @@ def _embed_batch_openrouter(
             if attempt == MAX_RETRIES - 1 or not _is_retryable(error):
                 raise
             delay = BASE_DELAY * (2**attempt)
-            print(f"embed_batch(openrouter) retry {attempt + 1}/{MAX_RETRIES} after {delay:.0f}s: {error}")
+            print(
+                f"embed_batch({endpoint.provider_id}) retry {attempt + 1}/{MAX_RETRIES} "
+                f"after {delay:.0f}s: {error}"
+            )
             time.sleep(delay)
 
-    raise RuntimeError("embed_batch(openrouter) failed after retries.")
+    raise RuntimeError(f"embed_batch({endpoint.provider_id}) failed after retries.")
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
-    """Embed a batch of texts through OpenRouter."""
-    return _embed_batch_openrouter(texts)
+    """Embed a batch of texts through the configured embedding provider."""
+    endpoint = providers.resolve_embedding_endpoint()
+    return _embed_batch_endpoint(texts, endpoint)
 
 
 def record_model() -> str:
     """Model string stored alongside embeddings, used to scope the cache."""
-    return OPENROUTER_EMBEDDING_MODEL
+    endpoint = providers.resolve_embedding_endpoint()
+    if endpoint.provider_id == "openrouter" and endpoint.model == OPENROUTER_EMBEDDING_MODEL:
+        return endpoint.model
+    return providers.make_model_ref(endpoint.provider_id, endpoint.model)
+
+
+def detect_embedding_dim() -> int:
+    """Resolve or auto-detect the active embedding model's vector dimension."""
+    endpoint = providers.resolve_embedding_endpoint()
+    ref = providers.make_model_ref(endpoint.provider_id, endpoint.model)
+
+    cached_dim = providers.get_embedding_dim(ref)
+    if cached_dim:
+        return cached_dim
+
+    cache_db = INDEX_DIR / "metadata.sqlite3"
+    if cache_db.exists():
+        sql_dim = get_embedding_cache(cache_db).get_dim(record_model())
+        if sql_dim:
+            providers.set_embedding_dim(ref, sql_dim)
+            return sql_dim
+
+    if endpoint.provider_id == "openrouter" and endpoint.model == OPENROUTER_EMBEDDING_MODEL:
+        return int(EMBEDDING_DIM)
+
+    vectors = embed_texts(["dimension probe"])
+    if not vectors or not vectors[0]:
+        raise RuntimeError(f"Embedding probe returned no vector for {ref}.")
+    dim = len(vectors[0])
+    providers.set_embedding_dim(ref, dim)
+    return dim

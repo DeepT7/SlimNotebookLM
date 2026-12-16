@@ -13,7 +13,6 @@ from app.core.config import (
     CACHE_PRUNE_RATIO,
     DOCS_DIR,
     INDEX_VERSION,
-    QDRANT_COLLECTION,
 )
 from app.core.scope import normalize_root
 from app.ingestion.identity import file_hash
@@ -25,7 +24,7 @@ from app.ingestion.qdrant_index import (
     prune_cache,
     remove_paths,
 )
-from app.retrieval.store import get_client
+from app.retrieval.store import active_collection_name, collection_exists, get_client
 
 logger = logging.getLogger(__name__)
 _SYNC_LOCK = threading.RLock()
@@ -42,7 +41,9 @@ def _resolve_root(root: Path) -> Path:
     return root
 
 
-def _classify_changes(cache, scope: str, cached: dict, files: dict, diff) -> tuple[dict[str, str], list[str]]:
+def _classify_changes(
+    cache, scope: str, cached: dict, files: dict, diff, *, force: bool = False
+) -> tuple[dict[str, str], list[str]]:
     """Hash files that mtime/size flagged; keep only real content changes."""
     hashes: dict[str, str] = {}
     changed: list[str] = []
@@ -52,7 +53,8 @@ def _classify_changes(cache, scope: str, cached: dict, files: dict, diff) -> tup
         hashes[rel_path] = digest
         row = cached.get(rel_path)
         if (
-            row
+            not force
+            and row
             and row.get("content_hash") == digest
             and row.get("status") == "indexed"
             and row.get("index_version") == INDEX_VERSION
@@ -100,7 +102,12 @@ def _prune_cache_after_heal(client, stats: dict) -> None:
     if stats.get("self_healed") and not stats.get("chunks_reindexed"):
         stats["cache_prune_skipped"] = "self_heal_incomplete"
         return
-    live_count = client.count(collection_name=QDRANT_COLLECTION).count
+    collection = active_collection_name()
+    live_count = (
+        client.count(collection_name=collection).count
+        if collection_exists(client, collection)
+        else 0
+    )
     cached_count = cache_line_count()
     if cached_count > live_count * CACHE_PRUNE_RATIO + CACHE_PRUNE_MIN_EXTRA:
         stats["cache_pruned"] = prune_cache()["removed"]
@@ -140,10 +147,14 @@ def _self_heal_reason(
         if scope
         else None
     )
-    live = client.count(
-        collection_name=QDRANT_COLLECTION,
-        count_filter=count_filter,
-    ).count
+    collection = active_collection_name()
+    if collection_exists(client, collection):
+        live = client.count(
+            collection_name=collection,
+            count_filter=count_filter,
+        ).count
+    else:
+        live = 0
     if live == 0 and expected_points > 0:
         return f"store is empty but cache expects {expected_points} points"
     if live < expected_points:
@@ -195,7 +206,9 @@ def sync_folder(
             diff = cache.diff(scope, files, INDEX_VERSION, force=True)
 
         # Mechanism 2: the hash confirms which "maybe changed" files really changed.
-        hashes, changed = _classify_changes(cache, scope, cached, files, diff)
+        hashes, changed = _classify_changes(
+            cache, scope, cached, files, diff, force=bool(reset or recreated or heal_reason)
+        )
         changed.sort(key=lambda rel_path: getattr(files.get(rel_path), "size", 0))
 
         deleted = diff.deleted

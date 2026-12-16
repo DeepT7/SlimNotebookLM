@@ -10,9 +10,9 @@ import re
 from app.core.config import (
     HISTORY_MAX_MESSAGES_ROUTE,
     MAX_TOKENS,
-    OPENROUTER_UTILITY_MODELS,
     ROUTE_MAX_QUERIES,
 )
+from app.core.providers import get_role_models
 from app.core.prompts import build_turn_router_prompt
 from app.reasoning.formatting import format_history
 from app.reasoning.generation import _generate
@@ -95,7 +95,7 @@ def route(
                 cards,
                 open_cards,
             ),
-            models=OPENROUTER_UTILITY_MODELS,
+            models=get_role_models("utility"),
             max_tokens=MAX_TOKENS["route"],
         )
     except Exception as error:

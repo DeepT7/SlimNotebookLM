@@ -19,10 +19,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import app_state, jobs
+from app.core import providers
 from app.core.config import OPENROUTER_GENERATION_MODELS, PRIMARY_DOCS_MAX
 from app.core.scope import validate_folder
 from app.indexing.manager import get_manager
 from app.reasoning.streaming import stream_events
+from app.server.providers_routes import router as providers_router
+
+_INITIAL_GENERATION_MODELS = OPENROUTER_GENERATION_MODELS
 from app.capabilities.ask import (
     answer_without_context as cap_answer_without_context,
     ask as cap_ask,
@@ -106,6 +110,7 @@ app.add_middleware(
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+app.include_router(providers_router)
 
 
 # Request models
@@ -202,7 +207,10 @@ def health() -> dict:
 @app.get("/api/models")
 def models() -> dict:
     """Configured answering models (in default fallback order)."""
-    items = list(OPENROUTER_GENERATION_MODELS)
+    if OPENROUTER_GENERATION_MODELS is not _INITIAL_GENERATION_MODELS:
+        items = list(OPENROUTER_GENERATION_MODELS)
+    else:
+        items = providers.get_role_models("generation") or list(OPENROUTER_GENERATION_MODELS)
     return {"models": items, "default": items[0] if items else None}
 
 

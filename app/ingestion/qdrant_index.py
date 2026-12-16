@@ -14,10 +14,8 @@ from app.core.config import (
     DENSE_VECTOR_NAME,
     EMBED_BATCH_SIZE,
     EMBED_MAX_WORKERS,
-    EMBEDDING_DIM,
     INDEX_DIR,
     PARSE_MAX_WORKERS,
-    QDRANT_COLLECTION,
     SCROLL_PAGE_SIZE,
     SPARSE_MODEL,
     SPARSE_VECTOR_NAME,
@@ -27,8 +25,8 @@ from app.ingestion.chunking import build_chunks_for_file
 from app.ingestion.identity import file_id_for, point_id_for
 from app.ingestion.raw_assets import remove_raw_assets
 from app.retrieval.embedding_cache_store import get_embedding_cache, text_hash
-from app.retrieval.embeddings import embed_texts, record_model
-from app.retrieval.store import get_client
+from app.retrieval.embeddings import detect_embedding_dim, embed_texts, record_model
+from app.retrieval.store import active_collection_name, collection_exists, get_client
 
 # Deterministic embeddings now live next to the file state, in SQLite.
 CACHE_DB_PATH = INDEX_DIR / "metadata.sqlite3"
@@ -53,32 +51,34 @@ def _serialized(fn):
 # Collection schema
 # --------------------------------------------------------------------------- #
 def _ensure_collection(client: QdrantClient, reset: bool = False) -> bool:
-    """Ensure the collection exists; return True when points must be rebuilt.
+    """Ensure the active collection exists; return True when points must be rebuilt.
 
     A schema change on a non-empty collection raises instead of deleting data.
     """
-    collections = [c.name for c in client.get_collections().collections]
-    exists = QDRANT_COLLECTION in collections
+    collection = active_collection_name()
+    exists = collection_exists(client, collection)
     recreated = False
 
     if exists and reset:
-        client.delete_collection(collection_name=QDRANT_COLLECTION)
+        client.delete_collection(collection_name=collection)
         exists = False
         recreated = True
 
+    dim = detect_embedding_dim()
+
     if exists:
-        params = client.get_collection(QDRANT_COLLECTION).config.params
+        params = client.get_collection(collection).config.params
         dense = params.vectors if isinstance(params.vectors, dict) else {}
         sparse = params.sparse_vectors if isinstance(params.sparse_vectors, dict) else {}
-        dense_ok = DENSE_VECTOR_NAME in dense and dense[DENSE_VECTOR_NAME].size == EMBEDDING_DIM
+        dense_ok = DENSE_VECTOR_NAME in dense and dense[DENSE_VECTOR_NAME].size == dim
         sparse_ok = SPARSE_VECTOR_NAME in sparse
         if not (dense_ok and sparse_ok):
             # Dense-dim or sparse-vector change invalidates the stored points.
-            count = client.count(collection_name=QDRANT_COLLECTION).count
+            count = client.count(collection_name=collection).count
             if count > 0:
                 raise RuntimeError(
                     "Qdrant collection "
-                    f"'{QDRANT_COLLECTION}' schema no longer matches the "
+                    f"'{collection}' schema no longer matches the "
                     "current embedding setup (dense dim / sparse vector) but it "
                     f"still holds {count} points. Refusing to delete them "
                     "automatically. Rebuild explicitly with "
@@ -89,16 +89,16 @@ def _ensure_collection(client: QdrantClient, reset: bool = False) -> bool:
                 "collection schema changed (dense dim / sparse vector) on an "
                 "empty collection; recreating it"
             )
-            client.delete_collection(collection_name=QDRANT_COLLECTION)
+            client.delete_collection(collection_name=collection)
             exists = False
             recreated = True
 
     if not exists:
         client.create_collection(
-            collection_name=QDRANT_COLLECTION,
+            collection_name=collection,
             vectors_config={
                 DENSE_VECTOR_NAME: models.VectorParams(
-                    size=EMBEDDING_DIM, distance=models.Distance.COSINE
+                    size=dim, distance=models.Distance.COSINE
                 )
             },
             sparse_vectors_config={
@@ -111,8 +111,11 @@ def _ensure_collection(client: QdrantClient, reset: bool = False) -> bool:
 
 
 def _delete_file_points(client: QdrantClient, file_id: str) -> None:
+    collection = active_collection_name()
+    if not collection_exists(client, collection):
+        return
     client.delete(
-        collection_name=QDRANT_COLLECTION,
+        collection_name=collection,
         points_selector=models.Filter(
             must=[models.FieldCondition(key="file_id", match=models.MatchValue(value=file_id))]
         ),
@@ -218,10 +221,11 @@ def _upsert_points(
     """Build Qdrant points and upsert them in batches."""
     if not chunks:
         return
+    collection = active_collection_name()
     points = [_chunk_point(chunk, embeddings) for chunk in chunks]
     for start in range(0, len(points), UPSERT_BATCH_SIZE):
         client.upsert(
-            collection_name=QDRANT_COLLECTION,
+            collection_name=collection,
             points=points[start : start + UPSERT_BATCH_SIZE],
         )
 
@@ -353,11 +357,14 @@ def _describe_parse_error(error: Exception) -> str:
 # --------------------------------------------------------------------------- #
 def _live_text_hashes(client) -> set[str]:
     """Text digests of every chunk currently in the collection."""
+    collection = active_collection_name()
+    if not collection_exists(client, collection):
+        return set()
     live: set[str] = set()
     offset = None
     while True:
         points, offset = client.scroll(
-            collection_name=QDRANT_COLLECTION,
+            collection_name=collection,
             limit=SCROLL_PAGE_SIZE,
             offset=offset,
             with_payload=["text"],

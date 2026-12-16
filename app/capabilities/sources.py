@@ -2,9 +2,9 @@
 
 from qdrant_client.http import models
 
-from app.core.config import QDRANT_COLLECTION, SCROLL_PAGE_SIZE
+from app.core.config import SCROLL_PAGE_SIZE
 from app.core.scope import normalize_root
-from app.retrieval.store import get_client
+from app.retrieval.store import active_collection_name, collection_exists, get_client
 
 
 def list_sources(scope: str) -> list[dict]:
@@ -18,11 +18,15 @@ def list_sources(scope: str) -> list[dict]:
     )
 
     client = get_client()
+    collection = active_collection_name()
+    if not collection_exists(client, collection):
+        return []
+
     seen: dict[str, dict] = {}
     offset = None
     while True:
         points, offset = client.scroll(
-            collection_name=QDRANT_COLLECTION,
+            collection_name=collection,
             limit=SCROLL_PAGE_SIZE,
             offset=offset,
             with_payload=True,

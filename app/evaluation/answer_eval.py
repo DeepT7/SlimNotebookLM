@@ -5,7 +5,8 @@ import statistics
 from pathlib import Path 
 
 from app.reasoning.rag_graph import run_rag, flush_traces
-from app.core.config import OPENROUTER_UTILITY_MODELS, settings
+from app.core.config import settings
+from app.core.providers import get_role_models, resolve_endpoint
 from app.core.text import clean_data
 from app.core.prompts import build_judge_prompt
 
@@ -22,7 +23,7 @@ CRITERIA = [
 ]
 
 # Judge uses the fast utility model used by auxiliary tasks.
-JUDGE_MODEL = OPENROUTER_UTILITY_MODELS[0]
+JUDGE_MODEL = (get_role_models("utility") or [""])[0]
 
 def load_questions(path: Path) -> list[dict]:
     return json.loads(Path(path).read_text(encoding="utf-8"))["questions"]
@@ -102,14 +103,17 @@ def _match_key(d, name):
             return k
     return None
 
-def call_judge(prompt, model=JUDGE_MODEL):
-    import os, requests
-    from app.core.config import OPENROUTER_BASE_URL
+def call_judge(prompt, model=None):
+    import requests
+    target_model = model or (get_role_models("utility") or [JUDGE_MODEL])[0]
+    endpoint = resolve_endpoint(target_model)
+    headers = {"Content-Type": "application/json"}
+    if endpoint.api_key:
+        headers["Authorization"] = f"Bearer {endpoint.api_key}"
     r = requests.post(
-        f"{OPENROUTER_BASE_URL}/chat/completions",
-        headers={"Authorization": f"Bearer {os.getenv('OPENROUTER_API_KEY')}",
-                 "Content-Type": "application/json"},
-        json={"model": model,
+        f"{endpoint.base_url.rstrip('/')}/chat/completions",
+        headers=headers,
+        json={"model": endpoint.model,
               "messages": [{"role": "user", "content": prompt}],
               "response_format": {"type": "json_object"},   # force valid JSON
               "max_tokens": 2048},

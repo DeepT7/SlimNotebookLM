@@ -11,7 +11,6 @@ from app.core.config import (
     CACHE_HASH_LEN,
     INDEX_DIR,
     MAX_TOKENS,
-    QDRANT_COLLECTION,
     SCROLL_PAGE_SIZE_LARGE,
 )
 from app.core.prompts import (
@@ -22,7 +21,7 @@ from app.core.prompts import (
 from app.core.scope import normalize_root
 from app.ingestion.folder import file_hash
 from app.reasoning.generation import _generate, prompt_char_budget
-from app.retrieval.store import get_client
+from app.retrieval.store import active_collection_name, collection_exists, get_client
 
 INSIGHT_DIR = INDEX_DIR / "insights"
 
@@ -67,13 +66,16 @@ def _file_chunks(root: str, rel_path: str) -> list[dict]:
         ]
     )
     client = get_client()
+    collection = active_collection_name()
+    if not collection_exists(client, collection):
+        return []
     points: list = []
     offset = None
     # Page through the whole file; a single ``limit`` would truncate large files
     # and yield a wrong summary.
     while True:
         page, offset = client.scroll(
-            collection_name=QDRANT_COLLECTION,
+            collection_name=collection,
             limit=SCROLL_PAGE_SIZE_LARGE,
             offset=offset,
             with_payload=True,

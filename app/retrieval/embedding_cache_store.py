@@ -99,6 +99,14 @@ class EmbeddingCache:
                         found[text] = _unpack(blob, dim)
         return found
 
+    def get_dim(self, model: str) -> int | None:
+        """Return a cached vector dimension for ``model``, or ``None`` if uncached."""
+        with self._db() as conn:
+            row = conn.execute(
+                "SELECT dim FROM embedding_cache WHERE model = ? LIMIT 1", (model,)
+            ).fetchone()
+        return int(row[0]) if row and row[0] else None
+
     def count(self, model: str | None = None) -> int:
         with self._db() as conn:
             if model:

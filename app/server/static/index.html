@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SlimNotebookLM</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/styles.css?v=27">
-  <script type="module" src="/static/app.js?v=27"></script>
+  <link rel="stylesheet" href="/static/styles.css?v=40">
+  <script type="module" src="/static/app.js?v=39"></script>
 </head>
 <body>
   <div class="app">
@@ -58,7 +58,7 @@
 
       </div>
       <button id="btnSettings" class="ghost settings-btn" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="gear"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 13a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="gear"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
         <span>Settings</span>
       </button>
     </aside>
@@ -110,40 +110,164 @@
 
   <div id="settingsModal" class="modal" hidden>
     <div class="modal-backdrop" data-close></div>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="modal-head">
         <h3 id="settingsTitle">Settings</h3>
         <button class="modal-x" data-close aria-label="Close">✕</button>
       </div>
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab active" role="tab" aria-selected="true" data-tab="models">Models & Providers</button>
+        <button type="button" class="modal-tab" role="tab" aria-selected="false" data-tab="storage">Storage & Cleanup</button>
+      </div>
       <div class="modal-body">
-        <section class="settings-group">
-          <h4>Storage & cleanup</h4>
-          <p class="muted settings-note">
-            Your folder's search index (text chunks, figures and document cards) is
-            kept on this device. Folders you no longer use can be cleaned up here.
-          </p>
+        <div id="tabModels" class="tab-pane">
+          <section class="settings-group">
+            <div class="section-head-row">
+              <div>
+                <h4>AI Providers</h4>
+                <p class="muted settings-note">Connect cloud APIs (OpenRouter, OpenAI, Gemini, DeepSeek, Groq) or local servers (Ollama, LM Studio, vLLM).</p>
+              </div>
+              <button type="button" id="btnShowAddProvider" class="small">+ Add provider</button>
+            </div>
+            <div id="providerList" class="provider-list muted">Loading…</div>
 
-          <label class="settings-field" for="autoCleanDays">
-            <span>Automatically clean folders unused for</span>
-            <select id="autoCleanDays">
-              <option value="0">Never</option>
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-              <option value="60">60 days</option>
-              <option value="90">90 days</option>
-              <option value="180">180 days</option>
-            </select>
-          </label>
-          <p id="autoCleanHint" class="muted settings-note"></p>
+            <div id="providerFormWrap" class="provider-form-card" hidden>
+              <div class="section-head-row">
+                <h5 id="providerFormTitle">Add provider</h5>
+                <button type="button" id="btnCancelProvider" class="ghost small">Cancel</button>
+              </div>
+              <input type="hidden" id="provEditId">
+              <div class="form-grid">
+                <label class="form-field">
+                  <span>Preset</span>
+                  <select id="provPreset"></select>
+                </label>
+                <label class="form-field">
+                  <span>Display name</span>
+                  <input id="provName" type="text" placeholder="e.g. Ollama (Local)">
+                </label>
+                <label class="form-field form-field-full">
+                  <span>Base URL</span>
+                  <input id="provBaseUrl" type="url" placeholder="https://api.openai.com/v1">
+                </label>
+                <label class="form-field form-field-full">
+                  <span>API Key</span>
+                  <input id="provApiKey" type="password" autocomplete="off" placeholder="Optional for local providers; leave blank to keep existing or use .env">
+                </label>
+              </div>
+              <div class="form-actions-row">
+                <button type="button" id="btnTestProvider" class="ghost small">Test connection</button>
+                <span id="provTestMsg" class="muted test-msg"></span>
+                <button type="button" id="btnSaveProvider" class="small">Save provider</button>
+              </div>
+            </div>
 
-          <div class="settings-subhead">Indexed folders</div>
-          <div id="folderList" class="folder-list muted">Loading…</div>
+            <div id="discoverWrap" class="provider-form-card" hidden>
+              <div class="section-head-row">
+                <h5 id="discoverTitle">Discover models</h5>
+                <button type="button" id="btnCloseDiscover" class="ghost small">Close</button>
+              </div>
+              <div class="discover-controls">
+                <input id="discoverFilter" type="search" placeholder="Filter models by id…">
+                <button type="button" id="btnAddDiscovered" class="small">Apply selection</button>
+              </div>
+              <div class="discover-filters" role="group" aria-label="Filter by model type">
+                <button type="button" class="filter-pill active" data-discover-type="all" aria-pressed="true">All</button>
+                <button type="button" class="filter-pill" data-discover-type="language" aria-pressed="false">LLM</button>
+                <button type="button" class="filter-pill" data-discover-type="vision" aria-pressed="false">VLM</button>
+                <button type="button" class="filter-pill" data-discover-type="embedding" aria-pressed="false">Embedding</button>
+              </div>
+              <div id="discoverList" class="discover-list muted"></div>
+            </div>
+          </section>
 
-          <div class="settings-actions">
-            <button id="btnCleanAll" class="ghost danger">Clean up all now</button>
-          </div>
-          <p class="muted settings-note">Files on disk are never deleted — only the search index.</p>
-        </section>
+          <details class="settings-group settings-collapse">
+            <summary class="settings-collapse-head">Registered models <span id="registeredModelsCount" class="muted"></span></summary>
+            <div class="settings-collapse-body">
+              <div id="registeredModelsList" class="model-chip-list muted">Loading…</div>
+            </div>
+          </details>
+
+          <section class="settings-group">
+            <div class="settings-subhead">Role assignments</div>
+            <div class="role-grid">
+              <label class="settings-field">
+                <span class="role-label">
+                  <span>Answer model (primary)</span>
+                  <small class="role-note">Main model used to answer questions and call tools.</small>
+                </span>
+                <select id="defGenPrimary"></select>
+              </label>
+              <label class="settings-field">
+                <span class="role-label">
+                  <span>Answer model (fallback)</span>
+                  <small class="role-note">Backup model used automatically if the primary fails or is rate-limited.</small>
+                </span>
+                <select id="defGenFallback"></select>
+              </label>
+              <label class="settings-field">
+                <span class="role-label">
+                  <span>Utility</span>
+                  <small class="role-note">Fast, lightweight model for routing, condensing follow-ups, and classification.</small>
+                </span>
+                <select id="defUtility"></select>
+              </label>
+              <label class="settings-field">
+                <span class="role-label">
+                  <span>Vision</span>
+                  <small class="role-note">Multimodal model used to read charts, figures, and images in documents.</small>
+                </span>
+                <select id="defVision"></select>
+              </label>
+              <label class="settings-field">
+                <span class="role-label">
+                  <span>Embeddings</span>
+                  <small class="role-note">Encodes document chunks for vector search. Switching keeps old indexes intact.</small>
+                </span>
+                <select id="defEmbedding"></select>
+              </label>
+            </div>
+            <p id="embCollectionHint" class="muted settings-note"></p>
+            <div class="form-actions-row">
+              <button type="button" id="btnSaveDefaults" class="small">Save role assignments</button>
+            </div>
+            <div id="syncNeededBanner" class="sync-banner" hidden>
+              <span>Switched embedding model — this collection has no vectors for the current folder yet.</span>
+              <button type="button" id="btnSyncAfterEmb" class="small">Sync folder now</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="tabStorage" class="tab-pane" hidden>
+          <section class="settings-group">
+            <h4>Storage &amp; cleanup</h4>
+            <p class="muted settings-note">
+              Your folder's search index (text chunks, figures and document cards) is
+              kept on this device. Folders you no longer use can be cleaned up here.
+            </p>
+
+            <label class="settings-field" for="autoCleanDays">
+              <span>Automatically clean folders unused for</span>
+              <select id="autoCleanDays">
+                <option value="0">Never</option>
+                <option value="7">7 days</option>
+                <option value="30">30 days</option>
+                <option value="60">60 days</option>
+                <option value="90">90 days</option>
+                <option value="180">180 days</option>
+              </select>
+            </label>
+            <p id="autoCleanHint" class="muted settings-note"></p>
+
+            <div class="settings-subhead">Indexed folders</div>
+            <div id="folderList" class="folder-list muted">Loading…</div>
+
+            <div class="settings-actions">
+              <button id="btnCleanAll" class="ghost danger">Clean up all now</button>
+            </div>
+            <p class="muted settings-note">Files on disk are never deleted — only the search index.</p>
+          </section>
+        </div>
       </div>
     </div>
   </div>

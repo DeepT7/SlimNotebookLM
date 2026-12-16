@@ -1,8 +1,7 @@
-"""LLM provider access (OpenRouter): plain and tool-calling generation plus cooldown/backoff."""
+"""Provider-agnostic OpenAI-compatible LLM & vision access with cooldown/backoff."""
 
 import json
 import logging
-import os
 import re
 import time
 from dataclasses import dataclass
@@ -10,6 +9,7 @@ from typing import Any
 
 import requests
 
+from app.core import providers
 from app.core.config import (
     CHARS_PER_TOKEN,
     CONTEXT_RESERVE_TOKENS,
@@ -19,32 +19,40 @@ from app.core.config import (
     GENERATION_MAX_RETRIES,
     GENERATION_TIMEOUT,
     MODEL_COOLDOWN_SECONDS,
-    OPENROUTER_BASE_URL,
     OPENROUTER_CONTEXT_WINDOWS,
     OPENROUTER_GENERATION_MODELS,
     OPENROUTER_VISION_MODELS,
     RETRYABLE_STATUS_CODES,
+    settings,
 )
-from app.core.config import settings
+from app.core.providers import ResolvedEndpoint, split_model_ref
 
-
-# Recently failed models are skipped briefly to avoid retrying a down/rate-limited model.
 logger = logging.getLogger(__name__)
 _MODEL_COOLDOWN: dict[str, float] = {}
 COOLDOWN_SECONDS = MODEL_COOLDOWN_SECONDS
+_INITIAL_GENERATION_MODELS = OPENROUTER_GENERATION_MODELS
+_INITIAL_VISION_MODELS = OPENROUTER_VISION_MODELS
+_TOOL_UNSUPPORTED_STATUS = {400, 404, 405, 422, 501}
+
+
+def _default_models(current: list[str], initial: list[str], role: str) -> list[str]:
+    if current is not initial:
+        return list(current)
+    return providers.get_role_models(role) or list(current)
 
 
 def context_window(model: str) -> int:
     """Input+output context size for one model id (default when unknown)."""
-    return int(OPENROUTER_CONTEXT_WINDOWS.get(model, DEFAULT_CONTEXT_WINDOW))
+    if ctx := providers.get_model_context_window(model):
+        return int(ctx)
+    _, bare = split_model_ref(model)
+    return int(OPENROUTER_CONTEXT_WINDOWS.get(bare, OPENROUTER_CONTEXT_WINDOWS.get(model, DEFAULT_CONTEXT_WINDOW)))
 
 
 def min_context_window(models: list[str] | None = None) -> int:
-    """Smallest window across a fallback chain (any model may serve the request)."""
-    chain = list(models or OPENROUTER_GENERATION_MODELS)
-    if not chain:
-        return int(DEFAULT_CONTEXT_WINDOW)
-    return min(context_window(model) for model in chain)
+    """Smallest window across a fallback chain."""
+    chain = list(models) if models is not None else _default_models(OPENROUTER_GENERATION_MODELS, _INITIAL_GENERATION_MODELS, "generation")
+    return min((context_window(m) for m in chain), default=int(DEFAULT_CONTEXT_WINDOW))
 
 
 def prompt_char_budget(
@@ -53,45 +61,81 @@ def prompt_char_budget(
     *,
     reserve_tokens: int = CONTEXT_RESERVE_TOKENS,
 ) -> int:
-    """Input character budget given ``max_tokens`` output, sized from the smallest window."""
+    """Input character budget given ``max_tokens`` output."""
     usable = min_context_window(models) - int(max_tokens) - int(reserve_tokens)
     return max(0, usable) * CHARS_PER_TOKEN
 
 
-def _ready_models(models: list[str]) -> list[str]:
+def _cooldown_key(ep: ResolvedEndpoint) -> str:
+    return ep.raw_ref or ep.model
+
+
+def _ready_endpoints(endpoints: list[ResolvedEndpoint]) -> list[ResolvedEndpoint]:
     now = time.time()
-    ready = [m for m in models if _MODEL_COOLDOWN.get(m, 0.0) <= now]
-    return ready or list(models)  # all cooling down -> try anyway
+    ready = [
+        ep for ep in endpoints
+        if _MODEL_COOLDOWN.get(_cooldown_key(ep), 0.0) <= now and _MODEL_COOLDOWN.get(ep.model, 0.0) <= now
+    ]
+    return ready or list(endpoints)
 
 
-def _cooldown(model: str) -> None:
-    _MODEL_COOLDOWN[model] = time.time() + COOLDOWN_SECONDS
+def _cooldown(model_key: str) -> None:
+    _MODEL_COOLDOWN[model_key] = time.time() + COOLDOWN_SECONDS
 
 
-def _openrouter_headers(api_key: str) -> dict[str, str]:
-    return {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
+def _auth_headers(api_key: str) -> dict[str, str]:
+    return {"Content-Type": "application/json", **({"Authorization": f"Bearer {api_key}"} if api_key else {})}
 
 
-def _post_openrouter(
-    models: list[str],
+def _openrouter_extra(ep: ResolvedEndpoint, *, thinking: bool = False, require_params: bool = True) -> dict[str, Any]:
+    if not ep.is_openrouter:
+        return {}
+    prov: dict[str, Any] = {"allow_fallbacks": True}
+    if require_params:
+        prov["require_parameters"] = True
+    return {"provider": prov, "reasoning": {"enabled": bool(thinking)}}
+
+
+def _missing_key_msg(ep: ResolvedEndpoint) -> str:
+    if ep.provider_id == "openrouter" or ep.kind == "openrouter":
+        return "Set OPENROUTER_API_KEY to use the OpenRouter provider."
+    return f"API key required for provider '{ep.provider_id}'."
+
+
+def _resolve_chain(
+    models: list[str] | None, *, role: str, default_provider_id: str | None = None
+) -> list[ResolvedEndpoint]:
+    if models is not None:
+        chain = list(models)
+    elif role == "vision":
+        chain = _default_models(OPENROUTER_VISION_MODELS, _INITIAL_VISION_MODELS, "vision")
+    else:
+        chain = _default_models(OPENROUTER_GENERATION_MODELS, _INITIAL_GENERATION_MODELS, "generation")
+    return [providers.resolve_endpoint(m, default_provider_id=default_provider_id) for m in chain if str(m).strip()]
+
+
+def _post_endpoints(
+    endpoints: list[ResolvedEndpoint],
     build_payload,
     parse_body,
     *,
-    url: str,
-    headers: dict[str, str],
     timeout: float,
     max_retries: int,
     label: str,
     raise_on_http_error: bool = False,
     break_statuses: set[int] | frozenset[int] = frozenset(),
 ) -> tuple[Any | None, str]:
-    """Try ``models`` in order with retry/backoff/cooldown; return ``(result, last_error)``."""
+    """Try ``endpoints`` in order with retry/backoff/cooldown; return ``(result, last_error)``."""
     last_error = "no models configured"
-    for model in models:
-        payload = build_payload(model)
+    for ep in endpoints:
+        if ep.requires_api_key and not ep.api_key:
+            last_error = _missing_key_msg(ep)
+            logger.warning("%s: skipping %s (%s)", label, ep.raw_ref, last_error)
+            continue
+
+        model, cd_key = ep.model, _cooldown_key(ep)
+        url, headers, payload = f"{ep.base_url.rstrip('/')}/chat/completions", _auth_headers(ep.api_key), build_payload(ep)
+
         for attempt in range(max_retries):
             response = requests.post(url, headers=headers, json=payload, timeout=timeout)
 
@@ -103,30 +147,12 @@ def _post_openrouter(
             if response.status_code in RETRYABLE_STATUS_CODES:
                 last_error = f"{model}: HTTP {response.status_code}"
                 if attempt == max_retries - 1:
-                    _cooldown(model)
-                    logger.warning(
-                        "%s: %s failed (%s), cooling down %ss",
-                        label,
-                        model,
-                        last_error,
-                        COOLDOWN_SECONDS,
-                    )
+                    _cooldown(cd_key)
+                    logger.warning("%s: %s failed (%s), cooling down %ss", label, cd_key, last_error, COOLDOWN_SECONDS)
                     break
                 retry_after = response.headers.get("Retry-After")
-                delay = (
-                    float(retry_after)
-                    if retry_after
-                    else GENERATION_BACKOFF_BASE * (2**attempt)
-                )
-                logger.warning(
-                    "%s: %s retry %d/%d after %.0fs (HTTP %s)",
-                    label,
-                    model,
-                    attempt + 1,
-                    max_retries,
-                    delay,
-                    response.status_code,
-                )
+                delay = float(retry_after) if retry_after else GENERATION_BACKOFF_BASE * (2**attempt)
+                logger.warning("%s: %s retry %d/%d after %.0fs (HTTP %s)", label, cd_key, attempt + 1, max_retries, delay, response.status_code)
                 time.sleep(delay)
                 continue
 
@@ -142,18 +168,56 @@ def _post_openrouter(
                 last_error = f"{model}: invalid JSON response ({error})"
                 break
 
-            parsed = parse_body(body, model)
-            if parsed is not None:
+            if (parsed := parse_body(body, model)) is not None:
                 return parsed, ""
 
             last_error = f"{model}: empty content"
             if attempt < max_retries - 1:
                 time.sleep(GENERATION_EMPTY_RETRY_DELAY)
                 continue
-            _cooldown(model)
+            _cooldown(cd_key)
             break
 
     return None, last_error
+
+
+def _run_generate(
+    prompt: str,
+    *,
+    models: list[str] | None,
+    max_retries: int,
+    max_tokens: int,
+    system: str | None,
+    thinking: bool,
+    default_provider_id: str | None = None,
+) -> str:
+    endpoints = _resolve_chain(models, role="generation", default_provider_id=default_provider_id)
+    if endpoints and all(ep.requires_api_key and not ep.api_key for ep in endpoints):
+        raise RuntimeError(_missing_key_msg(endpoints[0]))
+
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
+
+    def parse_body(body: dict, model: str) -> str | None:
+        choice = (body.get("choices") or [{}])[0]
+        if content := (choice.get("message", {}).get("content") or "").strip():
+            prov = body.get("provider")
+            logger.info("generate: used model %s%s", body.get("model", model), f" (provider={prov})" if prov else "")
+            return content
+        logger.warning("generate: %s empty (finish=%s, usage=%s)", model, choice.get("finish_reason"), body.get("usage"))
+        return None
+
+    result, last_error = _post_endpoints(
+        _ready_endpoints(endpoints),
+        lambda ep: {"model": ep.model, "messages": messages, "max_tokens": max_tokens, **_openrouter_extra(ep, thinking=thinking)},
+        parse_body,
+        timeout=GENERATION_TIMEOUT,
+        max_retries=max_retries,
+        label="generate",
+        raise_on_http_error=True,
+    )
+    if result is None:
+        raise RuntimeError(f"generate failed for all models: {last_error}")
+    return result
 
 
 def _generate_openrouter(
@@ -164,53 +228,15 @@ def _generate_openrouter(
     system: str | None = None,
     thinking: bool = False,
 ) -> str:
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    if not api_key:
-        raise RuntimeError("Set OPENROUTER_API_KEY to use the OpenRouter provider.")
-    models = _ready_models(models or OPENROUTER_GENERATION_MODELS)
-    messages = []
-    if system:
-        messages.append({"role": "system", "content": system})
-    messages.append({"role": "user", "content": prompt})
-    base_payload = {
-        "messages": messages,
-        "max_tokens": max_tokens,
-        # Same routing contract as the tool call (no silent provider fallback).
-        "provider": {"allow_fallbacks": True, "require_parameters": True},
-        "reasoning": {"enabled": bool(thinking)},
-    }
-
-    def parse_body(body: dict, model: str) -> str | None:
-        choice = (body.get("choices") or [{}])[0]
-        content = (choice.get("message", {}).get("content") or "").strip()
-        if content:
-            used = body.get("model", model)
-            provider = body.get("provider")
-            suffix = f" (provider={provider})" if provider else ""
-            logger.info("generate: used model %s%s", used, suffix)
-            return content
-        logger.warning(
-            "generate: %s empty (finish=%s, usage=%s)",
-            model,
-            choice.get("finish_reason"),
-            body.get("usage"),
-        )
-        return None
-
-    result, last_error = _post_openrouter(
-        models,
-        lambda model: {**base_payload, "model": model},
-        parse_body,
-        url=f"{OPENROUTER_BASE_URL}/chat/completions",
-        headers=_openrouter_headers(api_key),
-        timeout=GENERATION_TIMEOUT,
+    return _run_generate(
+        prompt,
+        models=list(models) if models is not None else list(OPENROUTER_GENERATION_MODELS),
         max_retries=max_retries,
-        label="generate",
-        raise_on_http_error=True,
+        max_tokens=max_tokens,
+        system=system,
+        thinking=thinking,
+        default_provider_id="openrouter",
     )
-    if result is None:
-        raise RuntimeError(f"generate(openrouter) failed for all models: {last_error}")
-    return result
 
 
 def _generate(
@@ -220,32 +246,19 @@ def _generate(
     system: str | None = None,
     thinking: bool = False,
 ) -> str:
-    """Send a raw prompt to OpenRouter (``thinking`` enables model reasoning)."""
-    return _generate_openrouter(
-        prompt,
-        models=models,
-        max_tokens=max_tokens,
-        system=system,
-        thinking=thinking,
+    """Send a raw prompt to the configured LLM provider chain."""
+    return _run_generate(
+        prompt, models=models, max_retries=GENERATION_MAX_RETRIES, max_tokens=max_tokens, system=system, thinking=thinking
     )
 
 
 def resolve_generation_models(preferred: str | None) -> list[str] | None:
-    """Order ``OPENROUTER_GENERATION_MODELS`` with ``preferred`` first, or ``None`` for auto."""
+    """Order default generation models with ``preferred`` first, or ``None`` for auto."""
     choice = (preferred or "").strip()
     if not choice or choice.lower() == "auto":
         return None
-    return [choice, *[m for m in OPENROUTER_GENERATION_MODELS if m != choice]]
-
-
-# Status codes meaning "this provider/model cannot use tools"; caller falls back to plain generation.
-_TOOL_UNSUPPORTED_STATUS = {400, 404, 405, 422, 501}
-
-
-def _tool_calls_from_choice(choice: dict) -> list[dict]:
-    message = choice.get("message") or {}
-    calls = message.get("tool_calls") or []
-    return [call for call in calls if isinstance(call, dict)]
+    defaults = _default_models(OPENROUTER_GENERATION_MODELS, _INITIAL_GENERATION_MODELS, "generation")
+    return [choice, *[m for m in defaults if m != choice]]
 
 
 @dataclass
@@ -256,25 +269,63 @@ class ToolLoopStats:
 
 
 def _text_tool_call(content: str) -> bool:
-    """True when a round put a tool call in ``content`` instead of ``tool_calls`` (not a final answer)."""
+    """True when a round put a tool call in ``content`` instead of ``tool_calls``."""
     text = (content or "").strip()
     if not text:
         return False
-    lowered = text.lower()
-    if "<tool_call>" in lowered or "<tool_calls" in lowered:
-        return True
-    if "tool_use" in lowered or "invoke name=" in lowered:
+    low = text.lower()
+    if any(tok in low for tok in ("<tool_call>", "<tool_calls", "tool_use", "invoke name=")):
         return True
     fenced = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", text)
     if fenced.startswith("{"):
         try:
             parsed = json.loads(fenced)
+            return isinstance(parsed, dict) and ("tool_calls" in parsed or "tool" in parsed)
         except ValueError:
             return False
-        return isinstance(parsed, dict) and (
-            "tool_calls" in parsed or "tool" in parsed
-        )
     return False
+
+
+def _run_tools(
+    messages: list[dict],
+    tools: list[dict],
+    *,
+    models: list[str] | None,
+    max_retries: int,
+    max_tokens: int,
+    thinking: bool,
+    tool_choice: str | None,
+    default_provider_id: str | None = None,
+) -> dict:
+    endpoints = _resolve_chain(models, role="generation", default_provider_id=default_provider_id)
+    if endpoints and all(ep.requires_api_key and not ep.api_key for ep in endpoints):
+        return {"ok": False, "content": "", "tool_calls": [], "error": _missing_key_msg(endpoints[0])}
+
+    def parse_body(body: dict, model: str) -> dict | None:
+        msg = ((body.get("choices") or [{}])[0]).get("message") or {}
+        content = (msg.get("content") or "").strip()
+        calls = [c for c in (msg.get("tool_calls") or []) if isinstance(c, dict)]
+        if not content and not calls:
+            return None
+        return {"ok": True, "content": content, "tool_calls": calls, "model": body.get("model", model)}
+
+    result, last_error = _post_endpoints(
+        _ready_endpoints(endpoints),
+        lambda ep: {
+            "model": ep.model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "tools": tools,
+            "tool_choice": tool_choice or "auto",
+            **_openrouter_extra(ep, thinking=thinking),
+        },
+        parse_body,
+        timeout=GENERATION_TIMEOUT,
+        max_retries=max_retries,
+        label="generate_with_tools",
+        break_statuses=_TOOL_UNSUPPORTED_STATUS,
+    )
+    return result if result is not None else {"ok": False, "content": "", "tool_calls": [], "error": f"generate_with_tools failed: {last_error}"}
 
 
 def _generate_with_tools_openrouter(
@@ -287,61 +338,16 @@ def _generate_with_tools_openrouter(
     thinking: bool = False,
     tool_choice: str | None = None,
 ) -> dict:
-    """One provider round with tools; returns ``{"ok", "content", "tool_calls", "error"?}``."""
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    if not api_key:
-        return {
-            "ok": False,
-            "content": "",
-            "tool_calls": [],
-            "error": "Set OPENROUTER_API_KEY to use the OpenRouter provider.",
-        }
-    models = _ready_models(models or OPENROUTER_GENERATION_MODELS)
-    base_payload: dict = {
-        "messages": messages,
-        "max_tokens": max_tokens,
-        # Pin to endpoints that honour ``tools`` so a fallback provider does not
-        # render tool calls as ``<tool_call>`` text.
-        "provider": {"allow_fallbacks": True, "require_parameters": True},
-        "reasoning": {"enabled": bool(thinking)},
-        "tools": tools,
-        "tool_choice": tool_choice or "auto",
-    }
-
-    def parse_body(body: dict, model: str) -> dict | None:
-        choice = (body.get("choices") or [{}])[0]
-        message = choice.get("message") or {}
-        content = (message.get("content") or "").strip()
-        tool_calls = _tool_calls_from_choice(choice)
-        if not content and not tool_calls:
-            return None
-        return {
-            "ok": True,
-            "content": content,
-            "tool_calls": tool_calls,
-            "model": body.get("model", model),
-        }
-
-    result, last_error = _post_openrouter(
-        models,
-        lambda model: {**base_payload, "model": model},
-        parse_body,
-        url=f"{OPENROUTER_BASE_URL}/chat/completions",
-        headers=_openrouter_headers(api_key),
-        timeout=GENERATION_TIMEOUT,
+    return _run_tools(
+        messages,
+        tools,
+        models=list(models) if models is not None else list(OPENROUTER_GENERATION_MODELS),
         max_retries=max_retries,
-        label="generate_with_tools",
-        break_statuses=_TOOL_UNSUPPORTED_STATUS,
+        max_tokens=max_tokens,
+        thinking=thinking,
+        tool_choice=tool_choice,
+        default_provider_id="openrouter",
     )
-    if result is not None:
-        return result
-
-    return {
-        "ok": False,
-        "content": "",
-        "tool_calls": [],
-        "error": f"generate_with_tools(openrouter) failed: {last_error}",
-    }
 
 
 def _generate_with_tools(
@@ -353,55 +359,29 @@ def _generate_with_tools(
     thinking: bool = False,
     tool_choice: str | None = None,
 ) -> dict:
-    """Run one OpenRouter round that may emit ``tool_calls``; callers fall back on ``ok=False``."""
+    """Run one LLM round that may emit ``tool_calls``; callers fall back on ``ok=False``."""
     if not tools:
-        return {
-            "ok": False,
-            "content": "",
-            "tool_calls": [],
-            "error": "no tools advertised",
-        }
-    return _generate_with_tools_openrouter(
-        messages,
-        tools,
-        models=models,
-        max_tokens=max_tokens,
-        thinking=thinking,
-        tool_choice=tool_choice,
+        return {"ok": False, "content": "", "tool_calls": [], "error": "no tools advertised"}
+    return _run_tools(
+        messages, tools, models=models, max_retries=GENERATION_MAX_RETRIES, max_tokens=max_tokens, thinking=thinking, tool_choice=tool_choice
     )
 
 
-def _vision_payload(
-    prompt: str, image_data_url: str, model: str, max_tokens: int
-) -> dict:
-    """OpenRouter chat payload carrying one image plus a text instruction."""
-    return {
+def _vision_payload(prompt: str, image_data_url: str, model: str, max_tokens: int, *, endpoint: ResolvedEndpoint | None = None) -> dict:
+    payload: dict[str, Any] = {
         "model": model,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": image_data_url}},
-                ],
-            }
-        ],
+        "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": image_data_url}}]}],
         "max_tokens": max_tokens,
-        "provider": {"allow_fallbacks": True},
-        "reasoning": {"enabled": False},
     }
+    if endpoint is None or endpoint.is_openrouter:
+        payload.update({"provider": {"allow_fallbacks": True}, "reasoning": {"enabled": False}})
+    return payload
 
 
 def _image_content_text(body: dict) -> str:
-    """Flatten a vision choice's ``content`` (string or parts list) to text."""
-    choice = (body.get("choices") or [{}])[0]
-    content = (choice.get("message") or {}).get("content")
+    content = (((body.get("choices") or [{}])[0]).get("message") or {}).get("content")
     if isinstance(content, list):
-        return "\n".join(
-            str(part.get("text") or "")
-            for part in content
-            if isinstance(part, dict) and part.get("type") == "text"
-        ).strip()
+        return "\n".join(str(p.get("text") or "") for p in content if isinstance(p, dict) and p.get("type") == "text").strip()
     return str(content or "").strip()
 
 
@@ -413,34 +393,28 @@ def _describe_image(
     max_tokens: int | None = None,
 ) -> str:
     """Read one image with a vision model; raises ``RuntimeError`` if all models fail."""
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    if not api_key:
-        raise RuntimeError("Set OPENROUTER_API_KEY to use the OpenRouter provider.")
-    chain = _ready_models(models or OPENROUTER_VISION_MODELS)
-    if not chain:
+    endpoints = _ready_endpoints(_resolve_chain(models, role="vision"))
+    if not endpoints:
         raise RuntimeError("No vision models configured (settings.images.vision_models).")
-    budget = int(
-        max_tokens if max_tokens is not None else settings.images.vision_max_tokens
-    )
+    if all(ep.requires_api_key and not ep.api_key for ep in endpoints):
+        raise RuntimeError(_missing_key_msg(endpoints[0]))
+
+    budget = int(max_tokens if max_tokens is not None else settings.images.vision_max_tokens)
 
     def parse_body(body: dict, model: str) -> str | None:
-        text = _image_content_text(body)
-        if not text:
-            return None
-        logger.info("describe_image: used model %s", body.get("model", model))
-        return text
+        if text := _image_content_text(body):
+            logger.info("describe_image: used model %s", body.get("model", model))
+            return text
+        return None
 
-    text, last_error = _post_openrouter(
-        chain,
-        lambda model: _vision_payload(prompt, image_data_url, model, budget),
+    text, last_error = _post_endpoints(
+        endpoints,
+        lambda ep: _vision_payload(prompt, image_data_url, ep.model, budget, endpoint=ep),
         parse_body,
-        url=f"{settings.images.vision_base_url}/chat/completions",
-        headers=_openrouter_headers(api_key),
         timeout=settings.images.vision_timeout,
         max_retries=GENERATION_MAX_RETRIES,
         label="describe_image",
     )
-    if text is not None:
-        return text
-
-    raise RuntimeError(f"describe_image(openrouter) failed for all models: {last_error}")
+    if text is None:
+        raise RuntimeError(f"describe_image failed for all models: {last_error}")
+    return text

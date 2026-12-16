@@ -11,7 +11,6 @@ from app.core.config import (
     FETCH_MIN_EXTRA,
     FETCH_MULTIPLIER,
     HYBRID_PREFETCH_LIMIT,
-    QDRANT_COLLECTION,
     REFERENCE_DENSITY_THRESHOLD,
     REFERENCE_DENSITY_WINDOW,
     REFERENCE_MIN_TEXT,
@@ -24,10 +23,13 @@ from app.core.config import (
 )
 from app.core.scope import normalize_root
 from app.retrieval.embeddings import embed_texts
-from app.retrieval.store import get_client
+from app.retrieval.store import active_collection_name, collection_exists, get_client
 
-# Client resolved lazily at query time so importing this module never opens the embedded DB.
-COLLECTION_NAME = QDRANT_COLLECTION
+
+def _active_collection() -> str | None:
+    """Return the active Qdrant collection name if it exists yet, else ``None``."""
+    name = active_collection_name()
+    return name if collection_exists(get_client(), name) else None
 
 
 def _path_condition(paths: "str | list[str] | None"):
@@ -133,9 +135,13 @@ def dense_search(
     if not query:
         return []
 
+    collection = _active_collection()
+    if not collection:
+        return []
+
     query_embedding = embed_query(query)
     hits = get_client().query_points(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection,
         query=query_embedding,
         using=DENSE_VECTOR_NAME,
         limit=top_k,
@@ -156,6 +162,10 @@ def vector_search(
     if not query:
         return []
 
+    collection = _active_collection()
+    if not collection:
+        return []
+
     qfilter = _scope_filter(scope, paths)
     query_embedding = embed_query(query)
     # Qdrant encodes the BM25 query text itself (fastembed), so no helper needed.
@@ -166,7 +176,7 @@ def vector_search(
 
     # Fuse in Qdrant but fetch dense cosine separately for a calibrated ``semantic_score``.
     dense_hits = get_client().query_points(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection,
         query=query_embedding,
         using=DENSE_VECTOR_NAME,
         limit=prefetch_limit,
@@ -177,7 +187,7 @@ def vector_search(
     }
 
     fused = get_client().query_points(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection,
         prefetch=[
             models.Prefetch(
                 query=query_embedding,
@@ -239,8 +249,12 @@ def section_chunks(
             )
         )
 
+    collection = _active_collection()
+    if not collection:
+        return []
+
     points, _ = get_client().scroll(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection,
         limit=limit,
         with_payload=True,
         with_vectors=False,
@@ -287,8 +301,12 @@ def table_chunks(
             )
         )
 
+    collection = _active_collection()
+    if not collection:
+        return []
+
     points, _ = get_client().scroll(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection,
         limit=limit,
         with_payload=True,
         with_vectors=False,
@@ -337,8 +355,12 @@ def page_chunks(
             )
         )
 
+    collection = _active_collection()
+    if not collection:
+        return []
+
     points, _ = get_client().scroll(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection,
         limit=limit,
         with_payload=True,
         with_vectors=False,

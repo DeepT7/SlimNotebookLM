@@ -1,4 +1,5 @@
 import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js';
+import { formatModelLabel, initProvidersUI, loadProviders } from './providers_ui.js?v=39';
 
 const $ = (id) => document.getElementById(id);
 const baseName = (p) => String(p || '').split('/').filter(Boolean).pop() || p;
@@ -522,8 +523,8 @@ async function loadModels() {
     const res = await api('/api/models');
     const items = Array.isArray(res?.models) ? res.models : [];
     select.innerHTML =
-      `<option value="">${escapeHtml(items.length ? `Auto (${items[0].split('/').pop()})` : 'Auto')}</option>` +
-      items.map((id) => `<option value="${escapeHtml(id)}" title="${escapeHtml(id)}">${escapeHtml(id.split('/').pop() || id)}</option>`).join('');
+      `<option value="">${escapeHtml(items.length ? `Auto (${formatModelLabel(items[0])})` : 'Auto')}</option>` +
+      items.map((id) => `<option value="${escapeHtml(id)}" title="${escapeHtml(id)}">${escapeHtml(formatModelLabel(id))}</option>`).join('');
     selectedModel = items.includes(selectedModel) ? selectedModel : '';
     select.value = selectedModel;
     pref(KEYS.model, selectedModel);
@@ -590,7 +591,12 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (e) => { if (!e.target.closest('#chatMenu') && !e.target.closest('.chat-menu-btn')) closeChatMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('settingsModal').hidden = true; closeChatMenu(); } });
 
-  $('btnSettings').addEventListener('click', () => { $('settingsModal').hidden = false; loadSettings().catch((e) => status(e.message, true)); });
+  $('btnSettings').addEventListener('click', () => {
+    $('settingsModal').hidden = false;
+    loadProviders(api).catch((e) => status(e.message, true));
+    loadSettings().catch((e) => status(e.message, true));
+  });
+  initProvidersUI({ api, run, status, loadModels, syncIndex });
   $('settingsModal').addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) { $('settingsModal').hidden = true; return; }
     const btn = e.target.closest('button[data-scope]');

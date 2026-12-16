@@ -1,9 +1,11 @@
-"""External web-search provider settings (Tavily)."""
+"""External web-search provider settings (auto: Tavily -> DuckDuckGo)."""
 
 from .base import ConfigGroup, env_str
 
 
 class WebSearchSettings(ConfigGroup):
+    # Provider mode: "auto", "duckduckgo", or "tavily".
+    provider: str = env_str("WEB_SEARCH_PROVIDER", default="auto")
     # Key read from the legacy ``TAVILY_API_KEY`` env name.
     tavily_api_key: str = env_str("TAVILY_API_KEY")
     tavily_url: str = "https://api.tavily.com/search"

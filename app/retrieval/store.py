@@ -1,6 +1,7 @@
 """Shared Qdrant client: one embedded instance per process, with retry, owner pid, stale-lock recovery, and a lifetime filelock."""
 
 import atexit
+import hashlib
 import os
 import re
 import sys
@@ -11,7 +12,10 @@ from pathlib import Path
 from filelock import BaseFileLock, FileLock, SoftFileLock, Timeout
 from qdrant_client import QdrantClient
 
+from app.core import providers
 from app.core.config import (
+    OPENROUTER_EMBEDDING_MODEL,
+    QDRANT_COLLECTION,
     QDRANT_PATH,
     QDRANT_URL,
     STORE_OPEN_RETRIES,
@@ -235,6 +239,36 @@ def _close() -> None:
         _client.close()
         _client = None
         _release_instance_lock()
+
+
+def collection_name_for(model_ref: str | None = None) -> str:
+    """Qdrant collection name for ``model_ref`` (legacy name for the default OpenRouter model)."""
+    ref = (model_ref or "").strip()
+    if not ref:
+        endpoint = providers.resolve_embedding_endpoint()
+        pid, model = endpoint.provider_id, endpoint.model
+        ref = providers.make_model_ref(pid, model)
+    else:
+        pid, model = providers.split_model_ref(ref)
+        pid = pid or "openrouter"
+        ref = providers.make_model_ref(pid, model)
+
+    if pid == "openrouter" and model == OPENROUTER_EMBEDDING_MODEL:
+        return QDRANT_COLLECTION
+
+    slug = re.sub(r"[^a-z0-9]+", "_", model.lower()).strip("_")[:32] or "embed"
+    short_hash = hashlib.md5(ref.encode("utf-8")).hexdigest()[:8]
+    return f"{QDRANT_COLLECTION}__{slug}_{short_hash}"
+
+
+def active_collection_name() -> str:
+    """Active Qdrant collection name for the currently selected embedding model."""
+    return collection_name_for()
+
+
+def collection_exists(client: QdrantClient, name: str) -> bool:
+    """True if ``name`` already exists in Qdrant."""
+    return name in [c.name for c in client.get_collections().collections]
 
 
 def status() -> dict:
