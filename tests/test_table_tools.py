@@ -210,7 +210,10 @@ class TableNumberRetrievalTest(unittest.TestCase):
                 return [point], None
 
         fake = FakeClient()
-        with patch("app.retrieval.retrieve.get_client", return_value=fake):
+        with (
+            patch("app.retrieval.retrieve.get_client", return_value=fake),
+            patch("app.retrieval.retrieve.collection_exists", return_value=True),
+        ):
             from app.retrieval.retrieve import table_chunks
 
             results = table_chunks("F:/docs", ["2"], paths=["doc.md"])

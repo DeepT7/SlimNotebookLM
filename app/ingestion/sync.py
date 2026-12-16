@@ -84,12 +84,12 @@ def _sync_outlines(root: Path, hashes: dict, chunks_by_path: dict, deleted: list
 
 
 def _remove_insights(root: Path, deleted: list[str]) -> None:
-    """Drop cached insights of documents removed from the folder."""
+    """Drop cached task results of documents removed from the folder."""
     try:
-        from app.capabilities.insights import remove_insight
+        from app.capabilities.tasks import remove_task_results
 
         for rel_path in deleted:
-            remove_insight(str(root), rel_path)
+            remove_task_results(str(root), rel_path)
     except Exception as error:
         logger.warning("could not remove cached insights: %s", error)
 

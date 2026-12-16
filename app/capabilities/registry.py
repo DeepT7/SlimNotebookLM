@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.capabilities.insights import _file_chunks
+from app.capabilities.sources import file_chunks as _file_chunks
 from app.core.config import (
     CACHE_HASH_LEN,
     CARD_MAX_KEYWORDS,

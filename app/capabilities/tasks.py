@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.capabilities.insights import _file_chunks, _group
+from app.capabilities.sources import file_chunks as _file_chunks
 from app.core.config import CACHE_HASH_LEN, INDEX_DIR, MAX_TOKENS
 from app.core.scope import normalize_root
 from app.ingestion.folder import file_hash
@@ -188,6 +188,23 @@ def _build_reduce_prompt(task: dict, title: str, partials: list[str]) -> str:
             f"Task:\n{base}"
         )
     return f"{instruction}\n\nTitle: {title}\n\nSection outputs:\n{joined}"
+
+
+def _group(texts: list[str], max_chars: int) -> list[str]:
+    """Pack successive texts into groups of at most ``max_chars`` characters."""
+    groups: list[str] = []
+    current = ""
+    for text in texts:
+        candidate = f"{current}\n\n{text}".strip() if current else text
+        if len(candidate) <= max_chars:
+            current = candidate
+            continue
+        if current:
+            groups.append(current)
+        current = text
+    if current:
+        groups.append(current)
+    return groups
 
 
 def _compose_task(task: dict, title: str, chunks: list[dict]) -> str:

@@ -17,7 +17,7 @@ def apply_changes(
     cache: MetadataCache,
 ) -> dict:
     """Index/remove the files in one debounced watcher batch."""
-    from app.capabilities.insights import remove_insight
+    from app.capabilities.tasks import remove_task_results
     from app.capabilities.registry import sync_outlines
     from app.ingestion.folder import file_hash, index_paths_detailed, remove_paths
 
@@ -52,7 +52,7 @@ def apply_changes(
             cache.remove(root, paths)
             sync_outlines(root, {}, {}, paths)
             for rel_path in paths:
-                remove_insight(root, rel_path)
+                remove_task_results(root, rel_path)
             stats["deleted"] = len(paths)
         except Exception as error:
             stats["errors"].append(f"delete: {error}")
@@ -65,7 +65,7 @@ def apply_changes(
                 remove_paths([rel_path])
                 cache.remove(root, [rel_path])
                 sync_outlines(root, {}, {}, [rel_path])
-                remove_insight(root, rel_path)
+                remove_task_results(root, rel_path)
                 stats["deleted"] += 1
             except Exception as error:
                 stats["errors"].append(f"{rel_path}: {error}")

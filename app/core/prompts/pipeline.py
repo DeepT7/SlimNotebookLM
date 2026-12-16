@@ -60,48 +60,6 @@ def build_judge_prompt(question: str, context: str, answer: str) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Insights: per-source summary artifacts (map-reduce)
-# An "insight" is a cached summary of one document (one pass or map-reduce).
-INSIGHT_SINGLE_PROMPT = """Summarize the following document in the document's own
-language. Preserve numbers, proper nouns and technical terms. Use Markdown so the
-summary stays readable and structured.
-
-Title: __TITLE__
-
-Document:
-__TEXT__
-"""
-
-INSIGHT_MAP_PROMPT = """Summarize this section of the document "__TITLE__" in the
-document's own language. Keep only substantive content.
-
-Section:
-__TEXT__
-"""
-
-INSIGHT_REDUCE_PROMPT = """Merge the section summaries below into one coherent summary
-of the document "__TITLE__" in the document's own language. Remove duplication and
-keep the result readable. Use Markdown.
-
-Section summaries:
-__PARTIALS__
-"""
-
-
-def build_insight_single_prompt(title: str, text: str) -> str:
-    return _fill(INSIGHT_SINGLE_PROMPT, title=title, text=text)
-
-
-def build_insight_map_prompt(title: str, text: str) -> str:
-    return _fill(INSIGHT_MAP_PROMPT, title=title, text=text)
-
-
-def build_insight_reduce_prompt(title: str, partials: list[str]) -> str:
-    joined = "\n\n".join(f"- {part.strip()}" for part in partials if part.strip())
-    return _fill(INSIGHT_REDUCE_PROMPT, title=title, partials=joined)
-
-
-# --------------------------------------------------------------------------- #
 # Document Registry: a per-file "card" (title, summary, keywords/entities)
 # Built once after indexing; lets a file be found by content. Caller truncates
 # __TEXT__ (``CARD_SINGLE_PASS_CHARS``): a card is a lookup key, not an index.

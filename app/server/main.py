@@ -31,7 +31,8 @@ from app.capabilities.ask import (
     answer_without_context as cap_answer_without_context,
     ask as cap_ask,
 )
-from app.capabilities.outline import outline as cap_outline, section as cap_section
+from app.ingestion.folder import sync_folder
+from app.retrieval.retrieve import document_outline as cap_outline, section_chunks as cap_section
 from app.capabilities.registry import (
     build_missing as cap_build_cards,
     get_card as cap_get_card,
@@ -43,7 +44,6 @@ from app.capabilities.router import (
     route as cap_route,
 )
 from app.capabilities.sources import list_sources as cap_sources
-from app.capabilities.sync import sync as cap_sync
 from app.capabilities.tasks import (
     delete_user_task as cap_delete_user_task,
     get_task as cap_get_task,
@@ -67,7 +67,7 @@ def _queue_cards(scope: str) -> None:
 
 def _sync_scope(scope: str, on_progress=None) -> dict:
     """Index changed files, keep real-time updates on, and refresh cards."""
-    stats = cap_sync(scope, on_progress=on_progress)
+    stats = sync_folder(Path(scope), reset=False, on_progress=on_progress) if scope else {"error": "scope is required"}
     get_manager().ensure_watcher(scope)
     _queue_cards(scope)
     return stats

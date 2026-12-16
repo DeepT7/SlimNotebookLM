@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from app.capabilities.insights import get_insight, summarize_source
+from app.capabilities.tasks import get_task_result, run_task
 from app.core.config import INSIGHT_TOOL_MAX_CHARS
 from app.core.scope import normalize_root
 from app.tools.base import ToolContext
@@ -38,21 +38,21 @@ def _document_insight(rel_path: str, ctx: ToolContext, *, refresh: bool = False)
         return {"error": "A document path is required."}
 
     root = normalize_root(scope)
-    cached = get_insight(root, rel_path)
+    cached = get_task_result(root, rel_path, "summary")
     if cached is not None and not refresh and not cached.get("stale"):
         return {
             "path": rel_path,
-            "summary": cached.get("summary") or "",
+            "summary": cached.get("output") or "",
             "chunks": cached.get("chunks", 0),
             "cached": True,
         }
 
-    built = summarize_source(root, rel_path, force=refresh)
+    built = run_task(root, rel_path, "summary", force=refresh)
     if built.get("error"):
         return {"error": built["error"], "path": rel_path}
     return {
         "path": rel_path,
-        "summary": built.get("summary") or "",
+        "summary": built.get("output") or "",
         "chunks": built.get("chunks", 0),
         "cached": bool(built.get("cached")),
     }
