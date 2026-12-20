@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SlimNotebookLM</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/styles.css?v=40">
-  <script type="module" src="/static/app.js?v=39"></script>
+  <link rel="stylesheet" href="/static/styles.css?v=44">
+  <script type="module" src="/static/app.js?v=49"></script>
 </head>
 <body>
   <div class="app">
@@ -69,7 +69,10 @@
           <div class="title">Ask <span class="muted">· multi-turn RAG over your folder</span></div>
           <div id="workingset" class="workingset"></div>
         </div>
-        <button id="btnClear" class="ghost">New chat</button>
+        <div class="head-actions">
+          <button id="btnWriteDoc" class="ghost" title="Write & export a structured document from selected sources">Write Doc</button>
+          <button id="btnClear" class="ghost">New chat</button>
+        </div>
       </header>
       <div id="messages" class="messages">
         <div class="inner" id="msglist"></div>
@@ -291,6 +294,134 @@
       </svg>
       <span>Remove</span>
     </button>
+  </div>
+
+  <div id="docModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-card-xl" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
+      <div class="modal-head">
+        <div class="doc-head-title">
+          <h3 id="docModalTitle">Write Document</h3>
+        </div>
+        <button class="modal-x" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab active" role="tab" aria-selected="true" data-doc-tab="brief">1. Brief &amp; Metadata</button>
+        <button type="button" class="modal-tab" role="tab" aria-selected="false" data-doc-tab="editor">2. Edit &amp; Export</button>
+      </div>
+      <div class="modal-body doc-modal-body">
+        <div id="docPaneBrief" class="tab-pane">
+          <div class="doc-nlm-bar">
+            <div class="doc-nlm-col">
+              <label for="docLanguage" class="doc-nlm-label">Choose language</label>
+              <select id="docLanguage" class="doc-pill-select">
+                <option value="English" selected>English</option>
+                <option value="Vietnamese">Vietnamese</option>
+              </select>
+            </div>
+            <div class="doc-nlm-col">
+              <span class="doc-nlm-label">Sources</span>
+              <button type="button" id="btnDocSources" class="doc-pill-btn" aria-expanded="false" aria-controls="docSourcesPicker">
+                <span id="docSourceCount">0 sources</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="docSourcesPicker" class="doc-sources-picker" hidden>
+            <div class="doc-sources-picker-head">
+              <span class="muted">Select sources for this document</span>
+              <div class="doc-sources-picker-actions">
+                <button type="button" id="btnDocSrcAll" class="ghost small">All</button>
+                <button type="button" id="btnDocSrcNone" class="ghost small">None</button>
+              </div>
+            </div>
+            <div id="docSourcesList" class="doc-sources-list"></div>
+          </div>
+
+          <div class="doc-prompt-wrap">
+            <label for="docInstructions" class="doc-nlm-label">Describe the document you want to create</label>
+            <textarea id="docInstructions" class="doc-prompt-box" rows="5" placeholder="For example:&#10;Create a formal competitive review of the 2026 market. The tone should be analytical and strategic, focusing on key metrics and recommendations."></textarea>
+          </div>
+
+          <details id="docAdvanced" class="settings-collapse doc-advanced">
+            <summary class="settings-collapse-head">Advanced (metadata, preset &amp; key fields)</summary>
+            <div class="settings-collapse-body">
+              <div class="doc-top-bar">
+                <label class="doc-type-label">
+                  <span>Document Type</span>
+                  <select id="docType"></select>
+                </label>
+                <button type="button" id="btnDocAutofill" class="ghost" title="Extract metadata &amp; key fields from selected documents">Auto-fill from docs</button>
+              </div>
+              <p id="docBriefHint" class="muted settings-note"></p>
+
+              <div class="doc-meta-grid">
+                <label class="field-col field-span-2"><span>Title</span><input id="docTitle" type="text" placeholder="Document title"></label>
+                <label class="field-col"><span>Target Length</span>
+                  <input id="docLength" type="text" placeholder="e.g. 2 pages, 500 words, 1500 chars…">
+                </label>
+                <label class="field-col"><span>Audience</span><input id="docAudience" type="text" placeholder="e.g. Executive leadership, Engineering"></label>
+                <label class="field-col"><span>Tone</span><input id="docTone" type="text" placeholder="e.g. Formal, concise, persuasive"></label>
+                <label class="field-col field-span-2"><span>Required Sections / Outline</span><input id="docSections" type="text" placeholder="Comma-separated section titles"></label>
+              </div>
+
+              <div class="doc-fields-section">
+                <div class="section-head-row">
+                  <div>
+                    <h4>Metadata &amp; Key Fields Table</h4>
+                    <p class="muted settings-note">Fill domain facts, constraints, or specs before sending to the LLM.</p>
+                  </div>
+                  <button type="button" id="btnDocAddField" class="small ghost">+ Add field</button>
+                </div>
+                <table id="docFieldsTable" class="doc-fields-table">
+                  <thead>
+                    <tr>
+                      <th>Field</th>
+                      <th>Value</th>
+                      <th aria-label="Remove"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="docFieldsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+
+          <div class="doc-brief-footer">
+            <span id="docGenStatus" class="muted settings-note">Drafts appear in the editor where you can freely refine before downloading.</span>
+            <button type="button" id="btnDocGenerate">Generate</button>
+          </div>
+        </div>
+
+        <div id="docPaneEditor" class="tab-pane doc-pane-editor" hidden>
+          <div class="doc-editor-toolbar">
+            <div class="doc-view-switch" role="group" aria-label="Editor view mode">
+              <button type="button" class="filter-pill active" data-doc-view="split">Split</button>
+              <button type="button" class="filter-pill" data-doc-view="edit">Edit</button>
+              <button type="button" class="filter-pill" data-doc-view="preview">Preview</button>
+            </div>
+            <div class="doc-editor-actions">
+              <button type="button" id="btnDocInsertImg" class="ghost small" title="Insert an extracted figure from selected docs">Insert Image</button>
+              <button type="button" id="btnDocCopy" class="ghost small">Copy</button>
+              <button type="button" id="btnDocExportMd" class="ghost small">Download .md</button>
+              <button type="button" id="btnDocExportDocx" class="small">Download .docx</button>
+            </div>
+          </div>
+          <div id="docImagePicker" class="doc-image-picker" hidden>
+            <div class="doc-sources-picker-head">
+              <span class="muted">Click an extracted figure from <code>data/index</code> to insert it at the cursor</span>
+              <button type="button" id="btnDocImgClose" class="ghost small">Close</button>
+            </div>
+            <div id="docImageGrid" class="doc-image-grid"></div>
+          </div>
+          <div id="docEditorGrid" class="doc-editor-grid view-split">
+            <textarea id="docMarkdown" class="doc-markdown" spellcheck="true" placeholder="Write or edit Markdown here…"></textarea>
+            <div id="docPreview" class="md doc-preview"></div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="status"></div>

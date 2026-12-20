@@ -628,6 +628,15 @@ def test_provider_connection(
             return {"ok": False, "error": "Base URL is required."}
         if preset.requires_api_key and not key:
             return {"ok": False, "error": f"API key required for {preset.name}."}
+        if r_kind == "openrouter":
+            auth = requests.get(
+                f"{url.rstrip('/')}/auth/key",
+                headers={"Authorization": f"Bearer {key}"},
+                timeout=15,
+            )
+            if auth.status_code in (401, 403):
+                return {"ok": False, "error": f"Invalid or expired OpenRouter API key (HTTP {auth.status_code})."}
+            auth.raise_for_status()
         return {"ok": True, "models_count": len(_fetch_models_payload(r_kind, url, key))}
     except Exception as error:
         return {"ok": False, "error": str(error)}

@@ -22,7 +22,7 @@ export function renderMarkdown(src) {
   const lines = String(src).replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   const isBlockStart = (l) =>
-    /^```|^#{1,6}\s|^>\s?|^\s*[-*+]\s+|^\s*\d+[.)]\s+|^\s*([-*_])\1{2,}\s*$/.test(l);
+    /^```|^#{1,6}\s|^>\s?|^\s*[-*+]\s+|^\s*\d+[.)]\s+|^\s*([-*_])\1{2,}\s*$|^!\[[^\]]*\]\(\/api\/documents\/image\/[0-9a-f]{32}_[A-Za-z0-9.-]+_p\d+\)$/.test(l);
 
   for (let i = 0; i < lines.length; ) {
     const line = lines[i];
@@ -39,6 +39,14 @@ export function renderMarkdown(src) {
 
     const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) { out.push(`<h${h[1].length}>${inlineMd(h[2])}</h${h[1].length}>`); i++; continue; }
+    const img = line.trim().match(/^!\[([^\]]*)\]\((\/api\/documents\/image\/[0-9a-f]{32}_[A-Za-z0-9.-]+_p\d+)\)$/);
+    if (img) {
+      const alt = escapeHtml(img[1].trim());
+      const srcUrl = escapeHtml(img[2]);
+      out.push(`<figure class="md-figure"><img src="${srcUrl}" alt="${alt}" loading="lazy">${alt ? `<figcaption>${alt}</figcaption>` : ''}</figure>`);
+      i++;
+      continue;
+    }
     if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
 
     if (/^>\s?/.test(line)) {

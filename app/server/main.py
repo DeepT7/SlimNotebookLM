@@ -24,6 +24,7 @@ from app.core.config import OPENROUTER_GENERATION_MODELS, PRIMARY_DOCS_MAX
 from app.core.scope import validate_folder
 from app.indexing.manager import get_manager
 from app.reasoning.streaming import stream_events
+from app.server.documents_routes import router as documents_router
 from app.server.providers_routes import router as providers_router
 
 _INITIAL_GENERATION_MODELS = OPENROUTER_GENERATION_MODELS
@@ -111,6 +112,7 @@ app.add_middleware(
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.include_router(providers_router)
+app.include_router(documents_router)
 
 
 # Request models

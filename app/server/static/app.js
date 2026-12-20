@@ -1,4 +1,5 @@
-import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js';
+import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js?v=49';
+import { initDocumentsUI, openDocumentModal } from './documents_ui.js?v=49';
 import { formatModelLabel, initProvidersUI, loadProviders } from './providers_ui.js?v=39';
 
 const $ = (id) => document.getElementById(id);
@@ -589,7 +590,24 @@ document.addEventListener('DOMContentLoaded', () => {
   $('historyList').addEventListener('scroll', closeChatMenu);
   $('chatMenu')?.addEventListener('click', (e) => { const b = e.target.closest('.chat-menu-item'); if (b) handleChatMenuAction(b.dataset.action); });
   document.addEventListener('click', (e) => { if (!e.target.closest('#chatMenu') && !e.target.closest('.chat-menu-btn')) closeChatMenu(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('settingsModal').hidden = true; closeChatMenu(); } });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      $('settingsModal').hidden = true;
+      if ($('docModal')) $('docModal').hidden = true;
+      closeChatMenu();
+    }
+  });
+
+  $('btnWriteDoc')?.addEventListener('click', () => openDocumentModal());
+  initDocumentsUI({
+    api,
+    run,
+    status,
+    getSelectedPaths: () => allSources.filter((p) => !excludedSet.has(p)),
+    getAllSources: () => [...allSources],
+    getSelectedModel: () => selectedModel,
+    renderMarkdown,
+  });
 
   $('btnSettings').addEventListener('click', () => {
     $('settingsModal').hidden = false;
