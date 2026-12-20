@@ -1,5 +1,6 @@
-import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js?v=49';
-import { initDocumentsUI, openDocumentModal } from './documents_ui.js?v=49';
+import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js?v=51';
+import { initDocumentsUI, openDocumentModal } from './documents_ui.js?v=51';
+import { initSlidesUI, openSlidesModal } from './slides_ui.js?v=51';
 import { formatModelLabel, initProvidersUI, loadProviders } from './providers_ui.js?v=39';
 
 const $ = (id) => document.getElementById(id);
@@ -75,6 +76,29 @@ async function api(url, { method = 'GET', body, signal } = {}) {
   const data = await readBody(res);
   if (!res.ok) throw new Error(data?.detail || res.statusText || `HTTP ${res.status}`);
   return data;
+}
+
+async function downloadFile(url, body, fallbackName) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const data = await readBody(res);
+    throw new Error(data?.detail || res.statusText || `HTTP ${res.status}`);
+  }
+  const blob = await res.blob();
+  const disp = res.headers.get('Content-Disposition') || '';
+  const match = disp.match(/filename="?([^";]+)"?/i);
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = match ? match[1] : fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
 }
 
 const storeConv = (id) => { conversationId = id; pref(KEYS.conv, id); };
@@ -594,6 +618,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Escape') {
       $('settingsModal').hidden = true;
       if ($('docModal')) $('docModal').hidden = true;
+      if ($('slidesModal')) $('slidesModal').hidden = true;
       closeChatMenu();
     }
   });
@@ -603,10 +628,23 @@ document.addEventListener('DOMContentLoaded', () => {
     api,
     run,
     status,
+    downloadFile,
     getSelectedPaths: () => allSources.filter((p) => !excludedSet.has(p)),
     getAllSources: () => [...allSources],
     getSelectedModel: () => selectedModel,
     renderMarkdown,
+  });
+
+  $('btnCreateSlides')?.addEventListener('click', () => openSlidesModal());
+  initSlidesUI({
+    api,
+    run,
+    status,
+    downloadFile,
+    getSelectedPaths: () => allSources.filter((p) => !excludedSet.has(p)),
+    getAllSources: () => [...allSources],
+    getSelectedModel: () => selectedModel,
+    escapeHtml,
   });
 
   $('btnSettings').addEventListener('click', () => {

@@ -85,9 +85,22 @@ def get_image_file(image_id: str) -> FileResponse:
     return FileResponse(abs_path)
 
 
+def _run_route(fn, label: str = "documents"):
+    try:
+        return fn()
+    except HTTPException:
+        raise
+    except RuntimeError as exc:
+        logger.warning("%s route failed: %s", label, exc)
+        raise HTTPException(status_code=502, detail=str(exc))
+    except Exception as exc:
+        logger.exception("%s route error", label)
+        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}")
+
+
 @router.post("/autofill")
 def autofill_brief(req: AutofillRequest) -> dict:
-    try:
+    def _exec() -> dict:
         scope = app_state.get_scope() or ""
         paths = _resolve_paths(scope, req.paths)
         if not scope or not paths:
@@ -96,19 +109,13 @@ def autofill_brief(req: AutofillRequest) -> dict:
         if result.get("error"):
             raise HTTPException(status_code=400, detail=result["error"])
         return result
-    except HTTPException:
-        raise
-    except RuntimeError as exc:
-        logger.warning("documents route failed: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
-    except Exception as exc:
-        logger.exception("documents route error")
-        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}")
+
+    return _run_route(_exec)
 
 
 @router.post("/generate")
 def generate_document(req: GenerateDocumentRequest) -> dict:
-    try:
+    def _exec() -> dict:
         scope = app_state.get_scope() or ""
         paths = _resolve_paths(scope, req.paths)
         result = document_writer.generate_document(
@@ -122,19 +129,13 @@ def generate_document(req: GenerateDocumentRequest) -> dict:
         if result.get("error"):
             raise HTTPException(status_code=400, detail=result["error"])
         return result
-    except HTTPException:
-        raise
-    except RuntimeError as exc:
-        logger.warning("documents route failed: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
-    except Exception as exc:
-        logger.exception("documents route error")
-        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}")
+
+    return _run_route(_exec)
 
 
 @router.post("/export")
 def export_document(req: ExportDocumentRequest) -> Response:
-    try:
+    def _exec() -> Response:
         fmt = (req.format or "docx").strip().lower().lstrip(".")
         if fmt not in ("docx", "md"):
             raise HTTPException(status_code=400, detail="format must be 'docx' or 'md'")
@@ -154,11 +155,5 @@ def export_document(req: ExportDocumentRequest) -> Response:
             media_type=media_type,
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
-    except HTTPException:
-        raise
-    except RuntimeError as exc:
-        logger.warning("documents route failed: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
-    except Exception as exc:
-        logger.exception("documents route error")
-        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}")
+
+    return _run_route(_exec)

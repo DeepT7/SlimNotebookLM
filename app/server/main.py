@@ -26,6 +26,7 @@ from app.indexing.manager import get_manager
 from app.reasoning.streaming import stream_events
 from app.server.documents_routes import router as documents_router
 from app.server.providers_routes import router as providers_router
+from app.server.slides_routes import router as slides_router
 
 _INITIAL_GENERATION_MODELS = OPENROUTER_GENERATION_MODELS
 from app.capabilities.ask import (
@@ -113,6 +114,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.include_router(providers_router)
 app.include_router(documents_router)
+app.include_router(slides_router)
 
 
 # Request models

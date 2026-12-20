@@ -272,40 +272,18 @@ async function handleExport(btn, format) {
     ctx.status('Generate or write content before exporting.', true);
     return;
   }
-  await ctx.run(btn, `Exported .${format}`, async () => {
-    const res = await fetch('/api/documents/export', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+  await ctx.run(btn, `Exported .${format}`, () =>
+    ctx.downloadFile(
+      '/api/documents/export',
+      {
         format,
         markdown,
         metadata: collectMetadata(),
         custom_fields: collectCustomFields(),
-      }),
-    });
-    if (!res.ok) {
-      let msg = res.statusText || `HTTP ${res.status}`;
-      try {
-        const err = await res.json();
-        if (err?.detail) msg = err.detail;
-      } catch {
-        // ignore JSON parse error
-      }
-      throw new Error(msg);
-    }
-    const blob = await res.blob();
-    const disp = res.headers.get('Content-Disposition') || '';
-    const match = disp.match(/filename="?([^";]+)"?/i);
-    const filename = match ? match[1] : `document.${format}`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
+      },
+      `document.${format}`
+    )
+  );
 }
 
 export async function openDocumentModal() {

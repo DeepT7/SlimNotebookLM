@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SlimNotebookLM</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/styles.css?v=44">
-  <script type="module" src="/static/app.js?v=49"></script>
+  <link rel="stylesheet" href="/static/styles.css?v=46">
+  <script type="module" src="/static/app.js?v=51"></script>
 </head>
 <body>
   <div class="app">
@@ -70,7 +70,8 @@
           <div id="workingset" class="workingset"></div>
         </div>
         <div class="head-actions">
-          <button id="btnWriteDoc" class="ghost" title="Write & export a structured document from selected sources">Write Doc</button>
+          <button id="btnWriteDoc" class="ghost" title="Write &amp; export a structured document from selected sources">Write Doc</button>
+          <button id="btnCreateSlides" class="ghost" title="Generate &amp; download a PowerPoint slide deck from selected sources">Create Slides</button>
           <button id="btnClear" class="ghost">New chat</button>
         </div>
       </header>
@@ -419,6 +420,98 @@
             <textarea id="docMarkdown" class="doc-markdown" spellcheck="true" placeholder="Write or edit Markdown here…"></textarea>
             <div id="docPreview" class="md doc-preview"></div>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="slidesModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-card-xl" role="dialog" aria-modal="true" aria-labelledby="slidesModalTitle">
+      <div class="modal-head">
+        <div class="doc-head-title">
+          <h3 id="slidesModalTitle">Create Slides</h3>
+        </div>
+        <button class="modal-x" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab active" role="tab" aria-selected="true" data-slides-tab="brief">1. Brief</button>
+        <button type="button" class="modal-tab" role="tab" aria-selected="false" data-slides-tab="preview">2. Preview &amp; Download</button>
+      </div>
+      <div class="modal-body doc-modal-body">
+        <div id="slidesPaneBrief" class="tab-pane">
+          <div class="doc-nlm-bar">
+            <div class="doc-nlm-col">
+              <label for="slidesLanguage" class="doc-nlm-label">Choose language</label>
+              <select id="slidesLanguage" class="doc-pill-select">
+                <option value="English" selected>English</option>
+                <option value="Vietnamese">Vietnamese</option>
+              </select>
+            </div>
+            <div class="doc-nlm-col">
+              <span class="doc-nlm-label">Sources</span>
+              <button type="button" id="btnSlidesSources" class="doc-pill-btn" aria-expanded="false" aria-controls="slidesSourcesPicker">
+                <span id="slidesSourceCount">0 sources</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="slidesSourcesPicker" class="doc-sources-picker" hidden>
+            <div class="doc-sources-picker-head">
+              <span class="muted">Select sources for this slide deck</span>
+              <div class="doc-sources-picker-actions">
+                <button type="button" id="btnSlidesSrcAll" class="ghost small">All</button>
+                <button type="button" id="btnSlidesSrcNone" class="ghost small">None</button>
+              </div>
+            </div>
+            <div id="slidesSourcesList" class="doc-sources-list"></div>
+          </div>
+
+          <div class="doc-prompt-wrap">
+            <label for="slidesInstructions" class="doc-nlm-label">Describe the presentation you want to create</label>
+            <textarea id="slidesInstructions" class="doc-prompt-box" rows="5" placeholder="For example:&#10;Create an executive pitch deck summarizing key findings, financial metrics, risks, and next steps from the selected reports."></textarea>
+          </div>
+
+          <details id="slidesAdvanced" class="settings-collapse doc-advanced">
+            <summary class="settings-collapse-head">Advanced (theme, slide count &amp; options)</summary>
+            <div class="settings-collapse-body">
+              <div class="doc-meta-grid">
+                <label class="field-col">
+                  <span>Theme</span>
+                  <select id="slidesTheme"></select>
+                </label>
+                <label class="field-col">
+                  <span>Target Slide Count</span>
+                  <input id="slidesCount" type="number" min="3" max="30" placeholder="Auto (6-10)">
+                </label>
+                <label class="field-col field-span-2">
+                  <span>Audience</span>
+                  <input id="slidesAudience" type="text" placeholder="e.g. Executive leadership, Engineering">
+                </label>
+                <label class="slides-checkbox-row field-span-2">
+                  <input id="slidesNotes" type="checkbox" checked>
+                  <span>Include speaker notes</span>
+                </label>
+              </div>
+            </div>
+          </details>
+
+          <div class="doc-brief-footer">
+            <span id="slidesGenStatus" class="muted settings-note">Preview generated slides before downloading as PowerPoint (.pptx).</span>
+            <button type="button" id="btnSlidesGenerate">Generate</button>
+          </div>
+        </div>
+
+        <div id="slidesPanePreview" class="tab-pane slides-pane-preview" hidden>
+          <div class="slides-preview-toolbar">
+            <span id="slidesPreviewMeta" class="muted">No slides generated yet.</span>
+            <div class="doc-editor-actions">
+              <select id="slidesPreviewTheme" class="doc-pill-select" aria-label="Slide theme" title="Slide theme"></select>
+              <button type="button" id="btnSlidesExport" class="small">Download .pptx</button>
+            </div>
+          </div>
+          <div id="slidesPreviewList" class="slides-preview-list"></div>
         </div>
       </div>
     </div>

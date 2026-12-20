@@ -38,10 +38,14 @@ flowchart LR
   - Model-scoped SQLite `embedding_cache` avoids re-embedding unchanged chunks, paired with parallel CPU parsing (`ProcessPoolExecutor`), concurrent pooled embedding batches, progressive smallest-first commits with live SSE job progress, and a real-time folder watcher (with polling fallback).
 - **Agentic LangGraph Reasoning & Deterministic Gate**
   - Slim `classify → (condense) → retrieve → answer` state machine: follow-up turns are rewritten into standalone queries only when needed, while a deterministic cosine score gate drops weak chunks with zero extra LLM grading latency.
-  - Bounded tool loop empowers the answer model to inspect `read_section` / `list_sections`, `read_page`, `read_raw_table`, `list_images` / `inspect_image`, `get_document_insight`, and opt-in Tavily `web_search`.
-- **Multi-Surface, Configurable & Resilient**
+  - Bounded tool loop empowers the answer model to inspect `read_section` / `list_sections`, `read_page`, `read_raw_table`, `list_images` / `inspect_image`, `get_document_insight`, and zero-config `web_search` (DuckDuckGo by default, automatically upgrading to Tavily when `TAVILY_API_KEY` is set).
+- **Multi-Surface, Multi-Provider & Document Authoring**
   - One shared core powers both the FastAPI Web UI (with `Web search` and `Think` chips) and the interactive Rich CLI.
-  - OpenRouter fallback chain with `require_parameters` ensures routing strictly to tool-capable models; typed `pydantic-settings` configuration (`app/core/config/`) supports `DOCINTEL_<GROUP>__<FIELD>` overrides; optional Langfuse spans become no-ops when keys are absent.
+  - **Multi-Provider Model Manager (Web UI + `.env`):** OpenAI-compatible support for OpenRouter, OpenAI, Gemini, DeepSeek, Groq, Ollama, LM Studio, vLLM, and custom endpoints; discover/register models and assign `Generation`, `Utility`, `Vision`, and `Embedding` roles in **Settings → Models & Providers** (persisted in `data/providers.json` with `.env` fallback).
+  - **Per-Embedding-Model Qdrant Collections:** Auto-detects vector dimensions and namespaces collections per embedding model (preserving legacy `docs_local` indexes) so switching embedding models never loses data.
+  - **NotebookLM-Style Document Writer (`Write Doc`):** Minimal language/source/prompt brief with collapsible **Advanced** presets, **Auto-fill from docs**, editable Metadata & Key Fields table, live Split/Edit/Preview Markdown editor, `.docx` / `.md` export, and embedded extracted images from `data/index`.
+  - **Slide Deck Generator (`Create Slides`):** Minimal NotebookLM-style brief (language, sources, prompt, collapsible **Advanced** theme/slide-count/audience/speaker-notes options) generating structured JSON decks grounded in selected sources + extracted `data/index` images, with live 16:9 visual preview, theme switching (`Clean Light`, `Modern Dark`, `Corporate Blue`, `Warm Minimal`), and deterministic `.pptx` export (`python-pptx`).
+  - Typed `pydantic-settings` configuration (`app/core/config/`) supports `DOCINTEL_<GROUP>__<FIELD>` overrides; optional Langfuse spans become no-ops when keys are absent.
 
 ---
 
@@ -72,17 +76,14 @@ flowchart LR
 
 ## Quick Start
 
-**Requirements:** Python 3.13+ and an OpenRouter API key (optional Tavily key for `web_search`).
+**Requirements:** Python 3.13+ and any OpenAI-compatible provider — a cloud API key (OpenRouter, OpenAI, Gemini, DeepSeek, Groq) or a local server (Ollama, LM Studio, vLLM). `web_search` works out of the box via DuckDuckGo (`TAVILY_API_KEY` is optional).
 
 ```bash
 # 1. Install dependencies
 pip install -r requirements.txt
 
-# 2. Configure .env
-cat <<'EOF' > .env
-OPENROUTER_API_KEY=your_key_here
-# TAVILY_API_KEY=your_key_here   # optional, enables web_search
-EOF
+# 2. Configure .env (fill in whichever provider(s) you use — or configure in Web UI)
+cp .env.example .env
 
 # 3. Ingest & index local documents
 python -m app.ingestion.folder --root data/docs
@@ -91,6 +92,8 @@ python -m app.ingestion.folder --root data/docs
 uvicorn app.server.main:app --port 8756
 # python -m app.reasoning.rag_graph
 ```
+
+Once the Web UI is running, you can add/edit providers, discover models, and assign `Generation`, `Utility`, `Vision`, and `Embedding` roles directly under **Settings → Models & Providers**.
 
 > **Note (embedded Qdrant):** Only one local process can hold the `output/qdrant_db` lock at a time (use `python -m app.retrieval.store --stop` to release a stale lock, or set `QDRANT_URL` for a standalone Qdrant server).
 
@@ -104,4 +107,3 @@ uvicorn app.server.main:app --port 8756
 | [Pipeline Architecture](docs/PIPELINE.md) | Stage-by-stage data transformations from file discovery to stub hydration & reasoning |
 | [Incremental Indexing](docs/INDEXING.md) | Metadata-only scanner, SQLite state cache, debounced worker, and real-time folder watcher |
 | [Assistant Design Plan](docs/PLAN_ASSISTANT.md) | Local-first, API-first architecture and conceptual model |
-| [Improvements](docs/IMPROVEMENTS.md) | Tracked improvement notes |
