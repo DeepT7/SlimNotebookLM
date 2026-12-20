@@ -440,18 +440,31 @@ async function openTextPreview(path, data, token) {
   }
 }
 
-function setPanelVisible(open) {
-  const app = document.querySelector('.app');
+function parseStoredWidthPx() {
+  const raw = parseInt(readStoredWidth(), 10);
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+async function setPanelVisible(open) {
+  const split = el('workspaceSplit');
   const viewer = el('docViewer');
-  const resizer = el('viewerResizer');
   if (viewer) viewer.hidden = !open;
-  if (resizer) resizer.hidden = !open;
-  if (app) {
-    app.classList.toggle('viewer-open', open);
-    if (open) {
-      const saved = readStoredWidth();
-      if (saved) app.style.setProperty('--viewer-width', saved);
-    }
+  if (!split) return;
+  split.classList.toggle('viewer-closed', !open);
+  if (open) {
+    split.disabled = false;
+    await customElements.whenDefined('wa-split-panel');
+    if (viewer?.hidden) return;
+    const total = split.clientWidth || window.innerWidth;
+    const maxWidth = Math.max(MIN_WIDTH, Math.floor(total * 0.72));
+    const saved = parseStoredWidthPx();
+    const targetWidth = clamp(saved || Math.round(total * 0.46), MIN_WIDTH, maxWidth);
+    split.positionInPixels = targetWidth;
+  } else {
+    split.disabled = true;
+    await customElements.whenDefined('wa-split-panel');
+    if (!viewer?.hidden) return;
+    split.position = 0;
   }
 }
 
@@ -527,37 +540,21 @@ export async function openDocument(path, { page } = {}) {
 }
 
 function bindResizer() {
-  const resizer = el('viewerResizer');
-  const app = document.querySelector('.app');
-  if (!resizer || !app) return;
+  const split = el('workspaceSplit');
+  const viewer = el('docViewer');
+  if (!split || !viewer) return;
 
-  let dragging = false;
-  resizer.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    resizer.classList.add('dragging');
-    resizer.setPointerCapture?.(e.pointerId);
-    document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'col-resize';
+  let saveWidthTimer = null;
+  split.addEventListener('wa-reposition', () => {
+    if (viewer.hidden || split.disabled) return;
+    if (window.matchMedia('(max-width: 1024px)').matches) return;
+    const px = Math.round(Number(split.positionInPixels));
+    if (!Number.isFinite(px) || px < MIN_WIDTH) return;
+    clearTimeout(saveWidthTimer);
+    saveWidthTimer = setTimeout(() => {
+      saveStoredWidth(String(px));
+    }, 120);
   });
-
-  const stop = () => {
-    if (!dragging) return;
-    dragging = false;
-    resizer.classList.remove('dragging');
-    document.body.style.userSelect = '';
-    document.body.style.cursor = '';
-    const current = app.style.getPropertyValue('--viewer-width');
-    if (current) saveStoredWidth(current);
-  };
-
-  window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const maxWidth = Math.max(MIN_WIDTH, Math.floor(window.innerWidth * 0.7));
-    const width = clamp(Math.floor(window.innerWidth - e.clientX), MIN_WIDTH, maxWidth);
-    app.style.setProperty('--viewer-width', `${width}px`);
-  });
-  window.addEventListener('pointerup', stop);
-  window.addEventListener('pointercancel', stop);
 }
 
 export function initViewerUI(options = {}) {

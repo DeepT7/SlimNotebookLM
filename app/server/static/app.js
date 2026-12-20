@@ -2,7 +2,7 @@ import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js?v=52';
 import { initDocumentsUI, openDocumentModal } from './documents_ui.js?v=51';
 import { initSlidesUI, openSlidesModal } from './slides_ui.js?v=51';
 import { formatModelLabel, initProvidersUI, loadProviders } from './providers_ui.js?v=39';
-import { closeViewer, getActiveViewerPath, initViewerUI, openDocument } from './viewer_ui.js?v=53';
+import { closeViewer, getActiveViewerPath, initViewerUI, openDocument } from './viewer_ui.js?v=54';
 
 const $ = (id) => document.getElementById(id);
 const baseName = (p) => String(p || '').split('/').filter(Boolean).pop() || p;
@@ -22,6 +22,8 @@ const KEYS = {
   model: 'docintel_model',
   srcOpen: 'docintel_sources_open',
   histOpen: 'docintel_history_open',
+  sidebarWidth: 'docintel_sidebar_width_px',
+  sidebarCollapsed: 'docintel_sidebar_collapsed',
 };
 
 let conversationId = pref(KEYS.conv) || '';
@@ -157,7 +159,8 @@ function scrollDown(force = false) {
 
 function showEmpty() {
   $('msglist').innerHTML =
-    '<div class="empty"><h2>Ask your documents</h2>' +
+    '<div class="empty"><img src="/static/assets/logo.svg" alt="" class="empty-logo">' +
+    '<h2>Ask your documents</h2>' +
     '<p>Pick a folder on the left, update the index, then ask anything.</p></div>';
 }
 
@@ -172,7 +175,7 @@ function renderWorkingSet(docs) {
 function msgHtml(role, text, thinking = false, sources = [], externalSources = []) {
   if (role === 'user') return `<div class="msg user"><div class="bubble">${escapeHtml(text)}</div></div>`;
   const body = thinking ? escapeHtml(text) : renderMarkdown(text) + sourcesHtml(sources, externalSources);
-  return `<div class="msg bot"><div class="avatar">AI</div><div class="content md${thinking ? ' thinking' : ''}">${body}</div></div>`;
+  return `<div class="msg bot"><img src="/static/assets/avatar.svg" alt="AI" class="avatar"><div class="content md${thinking ? ' thinking' : ''}">${body}</div></div>`;
 }
 
 function appendMsg(role, text, thinking = false, sources = [], externalSources = []) {
@@ -551,6 +554,125 @@ function bindModeChip(id, get, set) {
   btn.addEventListener('click', () => { set(!get()); sync(); });
 }
 
+function initSidebarSplit() {
+  const outerSplit = $('outerSplit');
+  const sidebar = $('sidebar');
+  const backdrop = $('sidebarBackdrop');
+  const toggleBtn = $('btnToggleSidebar');
+  const collapseBtn = $('btnCollapseSidebar');
+  if (!outerSplit || !sidebar) return;
+
+  const MIN_SIDEBAR = 220;
+  const MAX_SIDEBAR = 480;
+  const DEFAULT_SIDEBAR = 300;
+  const clampWidth = (n) => Math.max(MIN_SIDEBAR, Math.min(MAX_SIDEBAR, Math.round(n)));
+  const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
+
+  const readSavedWidth = () => {
+    const raw = parseInt(pref(KEYS.sidebarWidth) || '', 10);
+    return Number.isFinite(raw) ? clampWidth(raw) : DEFAULT_SIDEBAR;
+  };
+
+  let collapsed = pref(KEYS.sidebarCollapsed) === '1';
+  let mobileOpen = false;
+  let saveWidthTimer = null;
+
+  const setToggleAria = (expanded) => {
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', String(expanded));
+      toggleBtn.classList.toggle('active', expanded);
+    }
+  };
+
+  const applyMobileState = () => {
+    sidebar.classList.toggle('mobile-open', mobileOpen);
+    if (backdrop) backdrop.hidden = !mobileOpen;
+    setToggleAria(mobileOpen);
+  };
+
+  const closeMobile = () => {
+    if (!mobileOpen) return;
+    mobileOpen = false;
+    applyMobileState();
+  };
+
+  const applyDesktopState = async () => {
+    mobileOpen = false;
+    sidebar.classList.remove('mobile-open');
+    if (backdrop) backdrop.hidden = true;
+    outerSplit.classList.toggle('sidebar-collapsed', collapsed);
+    setToggleAria(!collapsed);
+    await customElements.whenDefined('wa-split-panel');
+    if (isMobile()) return;
+    if (collapsed) {
+      outerSplit.disabled = true;
+      outerSplit.positionInPixels = 0;
+    } else {
+      outerSplit.disabled = false;
+      outerSplit.positionInPixels = readSavedWidth();
+    }
+  };
+
+  const toggleSidebar = () => {
+    if (isMobile()) {
+      mobileOpen = !mobileOpen;
+      applyMobileState();
+      return;
+    }
+    collapsed = !collapsed;
+    pref(KEYS.sidebarCollapsed, collapsed ? '1' : '0');
+    applyDesktopState();
+  };
+
+  toggleBtn?.addEventListener('click', toggleSidebar);
+  collapseBtn?.addEventListener('click', () => {
+    if (isMobile()) closeMobile();
+    else {
+      collapsed = true;
+      pref(KEYS.sidebarCollapsed, '1');
+      applyDesktopState();
+    }
+  });
+  backdrop?.addEventListener('click', closeMobile);
+
+  outerSplit.addEventListener('wa-reposition', () => {
+    if (collapsed || outerSplit.disabled || isMobile()) return;
+    const px = Number(outerSplit.positionInPixels);
+    if (!Number.isFinite(px) || px < MIN_SIDEBAR) return;
+    clearTimeout(saveWidthTimer);
+    saveWidthTimer = setTimeout(() => {
+      pref(KEYS.sidebarWidth, String(clampWidth(px)));
+    }, 120);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      toggleSidebar();
+    } else if (e.key === 'Escape') {
+      closeMobile();
+    }
+  });
+
+  const mq = window.matchMedia('(max-width: 760px)');
+  mq.addEventListener?.('change', () => {
+    if (isMobile()) {
+      outerSplit.classList.remove('sidebar-collapsed');
+      outerSplit.disabled = true;
+      applyMobileState();
+    } else {
+      applyDesktopState();
+    }
+  });
+
+  if (isMobile()) {
+    outerSplit.disabled = true;
+    applyMobileState();
+  } else {
+    applyDesktopState();
+  }
+}
+
 async function loadModels() {
   const select = $('modelSelect');
   if (!select) return;
@@ -632,6 +754,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btnAllSrc').addEventListener('click', (e) => run(e.currentTarget, 'All sources on', () => { excludedSet = new Set(); renderSources(); return saveSelectionNow(); }));
   $('btnNoneSrc').addEventListener('click', (e) => run(e.currentTarget, 'No sources selected', () => { excludedSet = new Set(allSources); renderSources(); return saveSelectionNow(); }));
 
+  initSidebarSplit();
   bindCollapsible('sourcesTool', 'sourcesBody', 'btnToggleSrc', KEYS.srcOpen, 'file list');
   bindCollapsible('historyTool', 'historyBody', 'btnToggleHistory', KEYS.histOpen, 'chat history');
 
@@ -712,7 +835,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    const skip = ['chip-x', 'mode-chip', 'chat-menu-btn', 'chat-menu-item'];
+    const skip = ['chip-x', 'mode-chip', 'chat-menu-btn', 'chat-menu-item', 'sidebar-toggle-btn'];
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('button');
       if (!btn || btn.disabled || skip.some((c) => btn.classList.contains(c))) return;

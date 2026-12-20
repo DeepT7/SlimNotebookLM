@@ -1,152 +1,187 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="wa-theme-default wa-palette-default wa-dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SlimNotebookLM</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/css/base.css?v=48">
-  <link rel="stylesheet" href="/static/css/chat.css?v=48">
-  <link rel="stylesheet" href="/static/css/settings.css?v=48">
-  <link rel="stylesheet" href="/static/css/documents.css?v=48">
-  <link rel="stylesheet" href="/static/css/slides.css?v=48">
-  <link rel="stylesheet" href="/static/css/viewer.css?v=48">
-  <script type="module" src="/static/app.js?v=53"></script>
+  <link rel="icon" type="image/svg+xml" href="/static/assets/logo.svg">
+  <link rel="stylesheet" href="/static/vendor/webawesome/styles/webawesome.css">
+  <script type="module" src="/static/vendor/webawesome/webawesome.loader.js"></script>
+  <link rel="stylesheet" href="/static/css/base.css?v=58">
+  <link rel="stylesheet" href="/static/css/chat.css?v=59">
+  <link rel="stylesheet" href="/static/css/settings.css?v=54">
+  <link rel="stylesheet" href="/static/css/documents.css?v=54">
+  <link rel="stylesheet" href="/static/css/slides.css?v=54">
+  <link rel="stylesheet" href="/static/css/viewer.css?v=56">
+  <script type="module" src="/static/app.js?v=59"></script></script>
 </head>
 <body>
   <div class="app">
-    <aside class="sidebar">
-      <div class="brand"><span class="logo">◆</span> SlimNotebookLM</div>
-      <div class="side-scroll">
-        <section class="tool">
-          <h2>Folder</h2>
-          <div class="row">
-            <button id="btnBrowse" title="Open the system folder dialog">Browse</button>
-          </div>
-          <div id="state" class="muted"></div>
-        </section>
+    <wa-split-panel id="outerSplit" class="app-split outer-split" primary="start" position-in-pixels="300" snap="240px 300px 380px" snap-threshold="12">
+      <span slot="divider" class="split-handle" aria-hidden="true"></span>
 
-        <section class="tool" id="sourcesTool">
-          <div class="tool-head">
-            <h2>Sources</h2>
-            <div class="tool-actions">
-              <button id="btnSync" class="tool-icon" title="Resync folder index" aria-label="Resync folder index">↻</button>
-              <button id="btnToggleSrc" class="tool-toggle" aria-expanded="true"
-                      aria-controls="sourcesBody" title="Collapse file list">▾</button>
+      <aside id="sidebar" class="sidebar" slot="start">
+        <div class="brand">
+          <span class="brand-main"><img src="/static/assets/logo.svg" alt="" class="brand-logo"> SlimNotebookLM</span>
+          <button type="button" id="btnCollapseSidebar" class="sidebar-toggle-btn" aria-label="Collapse sidebar">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="panel-icon"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+          </button>
+          <wa-tooltip for="btnCollapseSidebar">Collapse sidebar (Ctrl+B)</wa-tooltip>
+        </div>
+        <div class="side-scroll">
+          <section class="tool tool-folder">
+            <div class="tool-head">
+              <h2>Folder</h2>
+              <button id="btnBrowse" class="small" title="Open the system folder dialog">Browse</button>
+            </div>
+            <div id="state" class="muted"></div>
+          </section>
+
+          <section class="tool" id="sourcesTool">
+            <div class="tool-head">
+              <h2>Sources</h2>
+              <div class="tool-actions">
+                <button id="btnSync" class="tool-icon" aria-label="Resync folder index">↻</button>
+                <wa-tooltip for="btnSync">Resync folder index</wa-tooltip>
+                <button id="btnToggleSrc" class="tool-toggle" aria-expanded="true"
+                        aria-controls="sourcesBody" title="Collapse file list">▾</button>
+              </div>
+            </div>
+            <div id="sourcesBody">
+              <div class="row">
+                <button id="btnAllSrc" class="ghost">All</button>
+                <button id="btnNoneSrc" class="ghost">None</button>
+              </div>
+              <div id="srcHint" class="muted"></div>
+              <div id="sources" class="sources-list">
+                <div class="muted">Load a folder to list its files.</div>
+              </div>
+              <div id="failures" class="failures"></div>
+            </div>
+          </section>
+
+          <section class="tool" id="historyTool">
+            <div class="tool-head">
+              <h2>Chats</h2>
+              <button id="btnToggleHistory" class="tool-toggle" aria-expanded="true"
+                      aria-controls="historyBody" title="Collapse chat history">▾</button>
+            </div>
+            <div id="historyBody">
+              <div id="historyList" class="history-list">
+                <div class="muted">No past chats yet.</div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+        <button id="btnSettings" class="ghost settings-btn" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="gear"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Settings</span>
+        </button>
+      </aside>
+
+      <wa-split-panel id="workspaceSplit" class="app-split workspace-split viewer-closed" slot="end" primary="end" position="0" disabled>
+        <span slot="divider" class="split-handle" aria-hidden="true"></span>
+
+        <main class="chat" slot="start">
+          <header class="chat-head">
+            <div class="head-left">
+              <div class="head-title-row">
+                <button type="button" id="btnToggleSidebar" class="sidebar-toggle-btn" aria-label="Toggle sidebar" aria-expanded="true">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" class="panel-icon"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+                </button>
+                <wa-tooltip for="btnToggleSidebar">Toggle sidebar (Ctrl+B)</wa-tooltip>
+                <img src="/static/assets/logo.svg" alt="" class="brand-logo collapsed-brand-logo">
+                <div class="title">Ask <span class="muted">· multi-turn RAG over your folder</span></div>
+              </div>
+              <div id="workingset" class="workingset"></div>
+            </div>
+            <div class="head-actions">
+              <button id="btnWriteDoc" class="ghost">Write Doc</button>
+              <wa-tooltip for="btnWriteDoc">Write &amp; export a structured document from selected sources</wa-tooltip>
+              <button id="btnCreateSlides" class="ghost">Create Slides</button>
+              <wa-tooltip for="btnCreateSlides">Generate &amp; download a PowerPoint slide deck from selected sources</wa-tooltip>
+              <button id="btnClear" class="ghost">New chat</button>
+              <wa-tooltip for="btnClear">Start a new conversation</wa-tooltip>
+            </div>
+          </header>
+          <div id="messages" class="messages">
+            <div class="inner" id="msglist"></div>
+          </div>
+          <form id="composer" class="composer">
+            <div class="composer-shell">
+              <textarea id="aq" rows="1" placeholder="Ask anything about your documents…"></textarea>
+              <div class="composer-bar">
+                <div class="mode-bar" role="group" aria-label="Answer options">
+                  <button type="button" id="btnExternal" class="mode-chip" aria-pressed="false">
+                    <svg class="chip-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9"/>
+                      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>
+                    </svg>
+                    <span>Web search</span>
+                  </button>
+                  <wa-tooltip for="btnExternal">Search the web when your folder is not enough</wa-tooltip>
+                  <button type="button" id="btnThinking" class="mode-chip" aria-pressed="false">
+                    <svg class="chip-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 3l1.9 5.4L19.5 10l-5.6 1.6L12 17l-1.9-5.4L4.5 10l5.6-1.6L12 3z"/>
+                      <path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/>
+                    </svg>
+                    <span>Think</span>
+                  </button>
+                  <wa-tooltip for="btnThinking">Reason before answering — slower, more thorough</wa-tooltip>
+                  <select id="modelSelect" class="mode-select" aria-label="Answering model" title="Answering model">
+                    <option value="">Auto</option>
+                  </select>
+                </div>
+                <button id="btnAsk" type="submit" class="send-btn" aria-label="Send">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                </button>
+                <wa-tooltip for="btnAsk">Send message (Enter)</wa-tooltip>
+              </div>
+            </div>
+          </form>
+        </main>
+
+        <aside id="docViewer" class="doc-viewer" slot="end" hidden aria-label="Document viewer">
+          <div class="viewer-head">
+            <div class="viewer-title-wrap">
+              <div id="viewerTitle" class="viewer-title">Document</div>
+              <div id="viewerSubtitle" class="viewer-subtitle muted"></div>
+            </div>
+            <div class="viewer-head-actions">
+              <div id="pdfControls" class="pdf-controls" hidden>
+                <button type="button" id="btnPdfPrev" class="ghost small viewer-icon-btn" aria-label="Previous page">‹</button>
+                <wa-tooltip for="btnPdfPrev">Previous page</wa-tooltip>
+                <span class="pdf-page-nav">
+                  <input id="pdfPageInput" type="number" min="1" value="1" aria-label="Current page">
+                  <span class="muted">/ <span id="pdfPageCount">0</span></span>
+                </span>
+                <button type="button" id="btnPdfNext" class="ghost small viewer-icon-btn" aria-label="Next page">›</button>
+                <wa-tooltip for="btnPdfNext">Next page</wa-tooltip>
+                <span class="pdf-sep" aria-hidden="true"></span>
+                <button type="button" id="btnPdfZoomOut" class="ghost small viewer-icon-btn" aria-label="Zoom out">−</button>
+                <wa-tooltip for="btnPdfZoomOut">Zoom out</wa-tooltip>
+                <button type="button" id="btnPdfZoomFit" class="ghost small pdf-zoom-fit">Fit</button>
+                <wa-tooltip for="btnPdfZoomFit">Fit to width</wa-tooltip>
+                <button type="button" id="btnPdfZoomIn" class="ghost small viewer-icon-btn" aria-label="Zoom in">+</button>
+                <wa-tooltip for="btnPdfZoomIn">Zoom in</wa-tooltip>
+              </div>
+              <a id="btnViewerRaw" class="ghost small viewer-raw-link" href="#" target="_blank" rel="noopener">Open raw</a>
+              <wa-tooltip for="btnViewerRaw">Open raw file in new tab</wa-tooltip>
+              <button type="button" id="btnViewerClose" class="modal-x viewer-close" aria-label="Close document viewer">✕</button>
+              <wa-tooltip for="btnViewerClose">Close viewer</wa-tooltip>
             </div>
           </div>
-          <div id="sourcesBody">
-            <div class="row">
-              <button id="btnAllSrc" class="ghost">All</button>
-              <button id="btnNoneSrc" class="ghost">None</button>
-            </div>
-            <div id="srcHint" class="muted"></div>
-            <div id="sources" class="sources-list">
-              <div class="muted">Load a folder to list its files.</div>
-            </div>
-            <div id="failures" class="failures"></div>
+          <div id="viewerBody" class="viewer-body">
+            <div id="viewerState" class="viewer-state muted" hidden></div>
+            <div id="pdfContainer" class="pdf-container" hidden></div>
+            <div id="docTextContainer" class="doc-text-container" hidden></div>
           </div>
-        </section>
+        </aside>
+      </wa-split-panel>
+    </wa-split-panel>
 
-        <section class="tool" id="historyTool">
-          <div class="tool-head">
-            <h2>Chats</h2>
-            <button id="btnToggleHistory" class="tool-toggle" aria-expanded="true"
-                    aria-controls="historyBody" title="Collapse chat history">▾</button>
-          </div>
-          <div id="historyBody">
-            <div id="historyList" class="history-list">
-              <div class="muted">No past chats yet.</div>
-            </div>
-          </div>
-        </section>
-
-      </div>
-      <button id="btnSettings" class="ghost settings-btn" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="gear"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-        <span>Settings</span>
-      </button>
-    </aside>
-
-    <main class="chat">
-      <header class="chat-head">
-        <div class="head-left">
-          <div class="title">Ask <span class="muted">· multi-turn RAG over your folder</span></div>
-          <div id="workingset" class="workingset"></div>
-        </div>
-        <div class="head-actions">
-          <button id="btnWriteDoc" class="ghost" title="Write &amp; export a structured document from selected sources">Write Doc</button>
-          <button id="btnCreateSlides" class="ghost" title="Generate &amp; download a PowerPoint slide deck from selected sources">Create Slides</button>
-          <button id="btnClear" class="ghost">New chat</button>
-        </div>
-      </header>
-      <div id="messages" class="messages">
-        <div class="inner" id="msglist"></div>
-      </div>
-      <form id="composer" class="composer">
-        <div class="composer-shell">
-          <textarea id="aq" rows="1" placeholder="Ask anything about your documents…"></textarea>
-          <div class="composer-bar">
-            <div class="mode-bar" role="group" aria-label="Answer options">
-              <button type="button" id="btnExternal" class="mode-chip" aria-pressed="false"
-                      title="Search the web when your folder is not enough">
-                <svg class="chip-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9"/>
-                  <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>
-                </svg>
-                <span>Web search</span>
-              </button>
-              <button type="button" id="btnThinking" class="mode-chip" aria-pressed="false"
-                      title="Reason before answering — slower, more thorough">
-                <svg class="chip-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 3l1.9 5.4L19.5 10l-5.6 1.6L12 17l-1.9-5.4L4.5 10l5.6-1.6L12 3z"/>
-                  <path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/>
-                </svg>
-                <span>Think</span>
-              </button>
-              <select id="modelSelect" class="mode-select" aria-label="Answering model" title="Answering model">
-                <option value="">Auto</option>
-              </select>
-            </div>
-            <button id="btnAsk" type="submit" class="send-btn" aria-label="Send" title="Send">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-            </button>
-          </div>
-        </div>
-      </form>
-    </main>
-
-    <div id="viewerResizer" class="viewer-resizer" hidden role="separator" aria-orientation="vertical" aria-label="Resize document viewer"></div>
-
-    <aside id="docViewer" class="doc-viewer" hidden aria-label="Document viewer">
-      <div class="viewer-head">
-        <div class="viewer-title-wrap">
-          <div id="viewerTitle" class="viewer-title">Document</div>
-          <div id="viewerSubtitle" class="viewer-subtitle muted"></div>
-        </div>
-        <div class="viewer-head-actions">
-          <div id="pdfControls" class="pdf-controls" hidden>
-            <button type="button" id="btnPdfPrev" class="ghost small viewer-icon-btn" title="Previous page" aria-label="Previous page">‹</button>
-            <span class="pdf-page-nav">
-              <input id="pdfPageInput" type="number" min="1" value="1" aria-label="Current page">
-              <span class="muted">/ <span id="pdfPageCount">0</span></span>
-            </span>
-            <button type="button" id="btnPdfNext" class="ghost small viewer-icon-btn" title="Next page" aria-label="Next page">›</button>
-            <span class="pdf-sep" aria-hidden="true"></span>
-            <button type="button" id="btnPdfZoomOut" class="ghost small viewer-icon-btn" title="Zoom out" aria-label="Zoom out">−</button>
-            <button type="button" id="btnPdfZoomFit" class="ghost small pdf-zoom-fit" title="Fit to width">Fit</button>
-            <button type="button" id="btnPdfZoomIn" class="ghost small viewer-icon-btn" title="Zoom in" aria-label="Zoom in">+</button>
-          </div>
-          <a id="btnViewerRaw" class="ghost small viewer-raw-link" href="#" target="_blank" rel="noopener" title="Open raw file in new tab">Open raw</a>
-          <button type="button" id="btnViewerClose" class="modal-x viewer-close" aria-label="Close document viewer" title="Close viewer">✕</button>
-        </div>
-      </div>
-      <div id="viewerBody" class="viewer-body">
-        <div id="viewerState" class="viewer-state muted" hidden></div>
-        <div id="pdfContainer" class="pdf-container" hidden></div>
-        <div id="docTextContainer" class="doc-text-container" hidden></div>
-      </div>
-    </aside>
+    <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
   </div>
 
   <div id="settingsModal" class="modal" hidden>
