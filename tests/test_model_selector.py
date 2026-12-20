@@ -11,7 +11,7 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 from app.reasoning import answer_nodes, generation
-from app.server import main as server_main
+from app.server import ask_routes, main as server_main, workspace_routes
 
 
 class ResolveGenerationModelsTest(unittest.TestCase):
@@ -90,7 +90,7 @@ class ModelsApiTest(unittest.TestCase):
 
     def test_get_models_and_ask_forwarding(self):
         with mock.patch.object(
-            server_main,
+            workspace_routes,
             "OPENROUTER_GENERATION_MODELS",
             ["org/m1", "org/m2"],
         ):
@@ -109,11 +109,11 @@ class ModelsApiTest(unittest.TestCase):
             source_files=[],
         )
         with (
-            mock.patch.object(server_main, "_resolve_scope", return_value="/tmp/scope"),
-            mock.patch.object(server_main, "decide_turn", return_value=fake_plan),
-            mock.patch.object(server_main.app_state, "get_active_docs", return_value=[]),
-            mock.patch.object(server_main, "_finish_turn", return_value={"answer": "ok"}),
-            mock.patch.object(server_main, "cap_ask", return_value={"answer": "ok"}) as m_ask,
+            mock.patch.object(ask_routes, "resolve_scope", return_value="/tmp/scope"),
+            mock.patch.object(ask_routes, "decide_turn", return_value=fake_plan),
+            mock.patch.object(ask_routes.app_state, "get_active_docs", return_value=[]),
+            mock.patch.object(ask_routes, "_finish_turn", return_value={"answer": "ok"}),
+            mock.patch.object(ask_routes, "cap_ask", return_value={"answer": "ok"}) as m_ask,
         ):
             res = self.client.post(
                 "/api/ask",
@@ -124,12 +124,12 @@ class ModelsApiTest(unittest.TestCase):
 
         fake_plan.no_context = True
         with (
-            mock.patch.object(server_main, "_resolve_scope", return_value="/tmp/scope"),
-            mock.patch.object(server_main, "decide_turn", return_value=fake_plan),
-            mock.patch.object(server_main.app_state, "get_active_docs", return_value=[]),
-            mock.patch.object(server_main, "_finish_turn", return_value={"answer": "ok"}),
+            mock.patch.object(ask_routes, "resolve_scope", return_value="/tmp/scope"),
+            mock.patch.object(ask_routes, "decide_turn", return_value=fake_plan),
+            mock.patch.object(ask_routes.app_state, "get_active_docs", return_value=[]),
+            mock.patch.object(ask_routes, "_finish_turn", return_value={"answer": "ok"}),
             mock.patch.object(
-                server_main,
+                ask_routes,
                 "cap_answer_without_context",
                 return_value={"answer": "ok"},
             ) as m_no_ctx,

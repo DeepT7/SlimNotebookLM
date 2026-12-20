@@ -91,10 +91,15 @@ export function sourcesHtml(sources, externalSources = []) {
   const blocks = [];
   const local = (sources || []).map((s, i) => {
     const label = s.title || s.path || 'source';
-    const page = typeof s.page === 'number' && s.page > 0 ? ` · p. ${s.page}` : '';
+    const hasPage = typeof s.page === 'number' && s.page > 0;
+    const page = hasPage ? ` · p. ${s.page}` : '';
     const sec = s.section_title_clean || s.section_heading;
     const score = typeof s.score === 'number' ? ` · ${s.score.toFixed(3)}` : '';
-    return `<span class="src"><b>[${i + 1}]</b> ${escapeHtml(label)}${page}${sec ? ' · ' + escapeHtml(sec) : ''}${score}</span>`;
+    const text = `<b>[${i + 1}]</b> ${escapeHtml(label)}${page}${sec ? ' · ' + escapeHtml(sec) : ''}${score}`;
+    if (s.path) {
+      return `<button type="button" class="src src-link" data-path="${escapeHtml(s.path)}"${hasPage ? ` data-page="${s.page}"` : ''} title="Open in viewer">${text}</button>`;
+    }
+    return `<span class="src">${text}</span>`;
   }).join('');
   if (local) blocks.push(`<div class="muted" style="margin-bottom:4px">Sources</div>${local}`);
 

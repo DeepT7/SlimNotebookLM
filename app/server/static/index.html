@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SlimNotebookLM</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/styles.css?v=46">
-  <script type="module" src="/static/app.js?v=51"></script>
+  <link rel="stylesheet" href="/static/styles.css?v=47">
+  <script type="module" src="/static/app.js?v=53"></script>
 </head>
 <body>
   <div class="app">
@@ -110,6 +110,38 @@
         </div>
       </form>
     </main>
+
+    <div id="viewerResizer" class="viewer-resizer" hidden role="separator" aria-orientation="vertical" aria-label="Resize document viewer"></div>
+
+    <aside id="docViewer" class="doc-viewer" hidden aria-label="Document viewer">
+      <div class="viewer-head">
+        <div class="viewer-title-wrap">
+          <div id="viewerTitle" class="viewer-title">Document</div>
+          <div id="viewerSubtitle" class="viewer-subtitle muted"></div>
+        </div>
+        <div class="viewer-head-actions">
+          <div id="pdfControls" class="pdf-controls" hidden>
+            <button type="button" id="btnPdfPrev" class="ghost small viewer-icon-btn" title="Previous page" aria-label="Previous page">‹</button>
+            <span class="pdf-page-nav">
+              <input id="pdfPageInput" type="number" min="1" value="1" aria-label="Current page">
+              <span class="muted">/ <span id="pdfPageCount">0</span></span>
+            </span>
+            <button type="button" id="btnPdfNext" class="ghost small viewer-icon-btn" title="Next page" aria-label="Next page">›</button>
+            <span class="pdf-sep" aria-hidden="true"></span>
+            <button type="button" id="btnPdfZoomOut" class="ghost small viewer-icon-btn" title="Zoom out" aria-label="Zoom out">−</button>
+            <button type="button" id="btnPdfZoomFit" class="ghost small pdf-zoom-fit" title="Fit to width">Fit</button>
+            <button type="button" id="btnPdfZoomIn" class="ghost small viewer-icon-btn" title="Zoom in" aria-label="Zoom in">+</button>
+          </div>
+          <a id="btnViewerRaw" class="ghost small viewer-raw-link" href="#" target="_blank" rel="noopener" title="Open raw file in new tab">Open raw</a>
+          <button type="button" id="btnViewerClose" class="modal-x viewer-close" aria-label="Close document viewer" title="Close viewer">✕</button>
+        </div>
+      </div>
+      <div id="viewerBody" class="viewer-body">
+        <div id="viewerState" class="viewer-state muted" hidden></div>
+        <div id="pdfContainer" class="pdf-container" hidden></div>
+        <div id="docTextContainer" class="doc-text-container" hidden></div>
+      </div>
+    </aside>
   </div>
 
   <div id="settingsModal" class="modal" hidden>

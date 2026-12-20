@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from app import jobs
 from app.capabilities import tasks
-from app.server import main as server_main
+from app.server import main as server_main, tasks_routes
 
 
 def _write(path: Path, text: str) -> None:
@@ -198,7 +198,7 @@ class TaskApiTest(unittest.TestCase):
         self._patches = [
             mock.patch.object(tasks, "USER_TASKS_DIR", self.user_tasks_dir),
             mock.patch.object(tasks, "TASK_RESULTS_DIR", self.results_dir),
-            mock.patch.object(server_main, "_resolve_scope", side_effect=lambda s: s or str(self.docs_dir)),
+            mock.patch.object(tasks_routes, "resolve_scope", side_effect=lambda s: s or str(self.docs_dir)),
         ]
         for p in self._patches:
             p.start()

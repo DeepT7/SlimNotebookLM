@@ -1,7 +1,8 @@
-import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js?v=51';
+import { escapeHtml, renderMarkdown, sourcesHtml } from './markdown.js?v=52';
 import { initDocumentsUI, openDocumentModal } from './documents_ui.js?v=51';
 import { initSlidesUI, openSlidesModal } from './slides_ui.js?v=51';
 import { formatModelLabel, initProvidersUI, loadProviders } from './providers_ui.js?v=39';
+import { closeViewer, getActiveViewerPath, initViewerUI, openDocument } from './viewer_ui.js?v=53';
 
 const $ = (id) => document.getElementById(id);
 const baseName = (p) => String(p || '').split('/').filter(Boolean).pop() || p;
@@ -163,7 +164,7 @@ function showEmpty() {
 function renderWorkingSet(docs) {
   workingSet = Array.isArray(docs) ? docs : [];
   $('workingset').innerHTML = workingSet.map((p) =>
-    `<span class="chip" title="${escapeHtml(p)}"><span class="chip-label">${escapeHtml(baseName(p))}</span>` +
+    `<span class="chip" title="${escapeHtml(p)}"><button type="button" class="chip-label chip-open" data-path="${escapeHtml(p)}" title="View ${escapeHtml(p)}">${escapeHtml(baseName(p))}</button>` +
     `<button class="chip-x" data-path="${escapeHtml(p)}" aria-label="Unpin">×</button></span>`,
   ).join('');
 }
@@ -379,12 +380,20 @@ function updateSourceHint() {
   $('srcHint').textContent = !total ? '' : active === 0 ? `0/${total} selected · No-Context mode` : `${active}/${total} selected`;
 }
 
+function syncViewingHighlight(path = getActiveViewerPath()) {
+  document.querySelectorAll('#sources .src-item').forEach((row) => {
+    row.classList.toggle('viewing', Boolean(path) && row.dataset.path === path);
+  });
+}
+
 function renderSources() {
   const el = $('sources');
+  const active = getActiveViewerPath();
   el.innerHTML = allSources.length
     ? allSources.map((p) =>
-        `<label class="src-item"><input type="checkbox" data-path="${escapeHtml(p)}"${excludedSet.has(p) ? '' : ' checked'}>` +
-        `<span class="src-name" title="${escapeHtml(p)}">${escapeHtml(baseName(p))}</span></label>`,
+        `<div class="src-item${active && active === p ? ' viewing' : ''}" data-path="${escapeHtml(p)}">` +
+        `<input type="checkbox" data-path="${escapeHtml(p)}" aria-label="Include ${escapeHtml(baseName(p))}"${excludedSet.has(p) ? '' : ' checked'}>` +
+        `<button type="button" class="src-open" data-path="${escapeHtml(p)}" title="View ${escapeHtml(p)}">${escapeHtml(baseName(p))}</button></div>`,
       ).join('')
     : '<div class="muted">No indexed files. Pick a folder and resync.</div>';
   updateSourceHint();
@@ -426,6 +435,7 @@ async function useFolder(path, btn) {
   if (!path) { status('Select a folder', true); return false; }
   return run(btn, 'Folder selected', async () => {
     abortActiveAsk();
+    closeViewer();
     try { await api('/api/scope', { method: 'POST', body: { path, conversation_id: conversationId } }); }
     catch (e) { $('state').textContent = e.message || 'Folder not found'; throw e; }
     renderWorkingSet([]);
@@ -576,6 +586,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btnClear').addEventListener('click', (e) => run(e.currentTarget, 'New chat', startNewChat));
 
   $('workingset').addEventListener('click', async (e) => {
+    const openBtn = e.target.closest('.chip-open');
+    if (openBtn?.dataset.path) {
+      openDocument(openBtn.dataset.path);
+      return;
+    }
     const btn = e.target.closest('.chip-x');
     if (!btn) return;
     const remaining = workingSet.filter((p) => p !== btn.dataset.path);
@@ -584,6 +599,26 @@ document.addEventListener('DOMContentLoaded', () => {
       renderWorkingSet(r.active_docs || remaining);
       status('Unpinned ' + baseName(btn.dataset.path));
     } catch (err) { status(err.message, true); }
+  });
+
+  $('sources').addEventListener('click', (e) => {
+    const openBtn = e.target.closest('.src-open');
+    if (openBtn?.dataset.path) openDocument(openBtn.dataset.path);
+  });
+
+  $('msglist').addEventListener('click', (e) => {
+    const srcLink = e.target.closest('.src-link[data-path]');
+    if (!srcLink) return;
+    const page = Number(srcLink.dataset.page) || undefined;
+    openDocument(srcLink.dataset.path, { page });
+  });
+
+  initViewerUI({
+    api,
+    status,
+    renderMarkdown,
+    escapeHtml,
+    onActivePathChange: syncViewingHighlight,
   });
 
   $('sources').addEventListener('change', (e) => {

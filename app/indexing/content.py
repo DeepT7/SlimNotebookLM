@@ -31,6 +31,11 @@ def _safe_path(scope: str | Path, rel_path: str) -> tuple[Path, Path]:
     return root, target
 
 
+def resolve_safe_path(scope: str | Path, rel_path: str) -> tuple[Path, Path]:
+    """Validate ``rel_path`` stays inside ``scope`` and return ``(root, target)``."""
+    return _safe_path(scope, rel_path)
+
+
 def _looks_like_text(raw: bytes) -> bool:
     if b"\x00" in raw:
         return False
