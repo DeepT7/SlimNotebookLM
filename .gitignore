@@ -25,4 +25,8 @@ temp/
 tmp/
 *.tmp
 
+# Frontend
+frontend/node_modules/
+app/server/static/dist/
+
 IMPROVEMENTS.md

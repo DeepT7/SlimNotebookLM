@@ -76,20 +76,24 @@ flowchart LR
 
 ## Quick Start
 
-**Requirements:** Python 3.13+ and any OpenAI-compatible provider — a cloud API key (OpenRouter, OpenAI, Gemini, DeepSeek, Groq) or a local server (Ollama, LM Studio, vLLM). `web_search` works out of the box via DuckDuckGo (`TAVILY_API_KEY` is optional).
+**Requirements:** Python 3.13+, Node.js (for first-time frontend build), and any OpenAI-compatible provider — a cloud API key (OpenRouter, OpenAI, Gemini, DeepSeek, Groq) or a local server (Ollama, LM Studio, vLLM). `web_search` works out of the box via DuckDuckGo (`TAVILY_API_KEY` is optional).
 
 ```bash
 # 1. Install dependencies
 pip install -r requirements.txt
 
-# 2. Configure .env (fill in whichever provider(s) you use — or configure in Web UI)
+# 2. Build the frontend (one-time, or after UI changes)
+cd frontend && npm install && npm run build && cd ..
+
+# 3. Configure .env (fill in whichever provider(s) you use — or configure in Web UI)
 cp .env.example .env
 
-# 3. Ingest & index local documents
+# 4. Ingest & index local documents
 python -m app.ingestion.folder --root data/docs
 
-# 4. Launch Web UI (http://127.0.0.1:8756) OR interactive Rich CLI
+# 5. Launch Web UI (http://127.0.0.1:8756), floating sidebar, OR interactive Rich CLI
 uvicorn app.server.main:app --port 8756
+# python -m app.desktop.sidebar   # floating companion window (Win/WSL2 native; macOS/Linux: pip install -r requirements-desktop.txt)
 # python -m app.reasoning.rag_graph
 ```
 

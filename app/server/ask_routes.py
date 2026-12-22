@@ -70,7 +70,11 @@ def decide_turn(request: AskRequest, scope: str, conv_id: str) -> TurnPlan:
     """Decide the whole turn (history, intent, scope, queries) in one function."""
     history = request.history
     if history is None and request.use_session:
-        history = app_state.get_session(conv_id)
+        history = [
+            {"role": m["role"], "content": m["content"]}
+            for m in app_state.get_session(conv_id)
+            if isinstance(m, dict) and "role" in m and "content" in m
+        ]
     else:
         history = history or []
 
@@ -234,7 +238,15 @@ def _finish_turn(
     if request.save:
         app_state.append_turns(
             conv_id,
-            [("user", request.query), ("assistant", result.get("answer", ""))],
+            [
+                {"role": "user", "content": request.query},
+                {
+                    "role": "assistant",
+                    "content": result.get("answer", ""),
+                    "sources": result.get("sources") or [],
+                    "external_sources": result.get("external_sources") or [],
+                },
+            ],
         )
     return {
         **result,

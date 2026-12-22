@@ -80,8 +80,15 @@ for _router in (
 
 
 @app.get("/", response_class=FileResponse)
-def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+def index() -> Response:
+    dist_index = STATIC_DIR / "dist" / "index.html"
+    if not dist_index.is_file():
+        return Response(
+            "Frontend not built. Run: cd frontend && npm install && npm run build",
+            status_code=503,
+            media_type="text/plain",
+        )
+    return FileResponse(dist_index)
 
 
 @app.get("/favicon.ico", include_in_schema=False)

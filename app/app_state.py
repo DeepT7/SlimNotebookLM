@@ -303,16 +303,41 @@ def get_session(conversation_id: str = DEFAULT_CONVERSATION) -> list[dict]:
     return _read_conversation(conversation_id).get("messages", [])
 
 
+_SOURCE_KEYS = ("path", "title", "page", "section_title_clean", "section_heading", "score")
+_EXT_SOURCE_KEYS = ("title", "url", "snippet")
+
+
+def _compact_sources(items: list | None, keys: tuple[str, ...]) -> list[dict]:
+    out: list[dict] = []
+    for item in items or []:
+        if isinstance(item, dict):
+            compact = {k: item[k] for k in keys if k in item and item[k] is not None}
+            if compact:
+                out.append(compact)
+    return out
+
+
 def append_turns(
-    conversation_id: str, turns: list[tuple[str, str]]
+    conversation_id: str, turns: list[tuple[str, str] | dict]
 ) -> list[dict]:
     """Append several messages (e.g. user + assistant) in ONE write."""
 
     def apply(state: dict) -> list[dict]:
         conv = _conversation(state, conversation_id)
         messages = conv.get("messages", [])
-        for role, content in turns:
-            messages.append({"role": role, "content": content})
+        for turn in turns:
+            if isinstance(turn, dict):
+                entry: dict = {"role": turn.get("role", ""), "content": turn.get("content", "")}
+                sources = _compact_sources(turn.get("sources"), _SOURCE_KEYS)
+                if sources:
+                    entry["sources"] = sources
+                ext = _compact_sources(turn.get("external_sources"), _EXT_SOURCE_KEYS)
+                if ext:
+                    entry["external_sources"] = ext
+                messages.append(entry)
+            else:
+                role, content = turn
+                messages.append({"role": role, "content": content})
         conv["messages"] = messages[-MAX_SESSION_MESSAGES:]
         return conv["messages"]
 
