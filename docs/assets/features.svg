@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="SlimNotebookLM Feature Showcase">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="55%" stop-color="#131D31"/>
+      <stop offset="100%" stop-color="#0F1A2E"/>
+    </linearGradient>
+    <linearGradient id="card-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#162032"/>
+    </linearGradient>
+    <radialGradient id="glow-a" cx="15%" cy="15%" r="45%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-b" cx="85%" cy="85%" r="45%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dot-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="0.9" fill="#64748B" fill-opacity="0.20"/>
+    </pattern>
+    <filter id="card-shadow" x="-6%" y="-8%" width="112%" height="122%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#020617" flood-opacity="0.40"/>
+    </filter>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .title { font-size: 16px; font-weight: 600; fill: #F8FAFC; }
+      .desc { font-size: 12.2px; font-weight: 400; fill: #94A3B8; }
+      .pill { font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; }
+    </style>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect width="1200" height="460" rx="16" fill="url(#bg-grad)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#dot-grid)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glow-a)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glow-b)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="458.5" rx="15.5" fill="none" stroke="#334155" stroke-width="1.2" stroke-opacity="0.8"/>
+
+  <!-- ================= CARD 1: Grounded Q&A & Deep Inspection ================= -->
+  <g transform="translate(36, 28)" filter="url(#card-shadow)">
+    <rect width="360" height="190" rx="14" fill="url(#card-grad)" stroke="#38BDF8" stroke-width="1.2" stroke-opacity="0.45"/>
+    <rect x="24" y="22" width="40" height="40" rx="10" fill="#0C4A6E" fill-opacity="0.6" stroke="#38BDF8" stroke-width="0.9" stroke-opacity="0.4"/>
+    <circle cx="42" cy="40" r="7.5" fill="none" stroke="#38BDF8" stroke-width="1.8"/>
+    <line x1="47.5" y1="45.5" x2="52.5" y2="50.5" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="24" y="88" class="font title">Grounded Q&amp;A &amp; Inspection</text>
+    <text x="24" y="112" class="font desc">Reads exact pages, sections, raw tables, and</text>
+    <text x="24" y="130" class="font desc">charts via Vision — plus live web search.</text>
+    <!-- Pills -->
+    <rect x="24" y="148" width="84" height="24" rx="12" fill="#0C4A6E" fill-opacity="0.5" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="66" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">LangGraph</text>
+    <rect x="116" y="148" width="58" height="24" rx="12" fill="#0C4A6E" fill-opacity="0.5" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="145" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">Think</text>
+    <rect x="182" y="148" width="90" height="24" rx="12" fill="#0C4A6E" fill-opacity="0.5" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="227" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">Web Search</text>
+  </g>
+
+  <!-- ================= CARD 2: Write Docs ================= -->
+  <g transform="translate(420, 28)" filter="url(#card-shadow)">
+    <rect width="360" height="190" rx="14" fill="url(#card-grad)" stroke="#6366F1" stroke-width="1.2" stroke-opacity="0.5"/>
+    <rect x="24" y="22" width="40" height="40" rx="10" fill="#312E81" fill-opacity="0.6" stroke="#818CF8" stroke-width="0.9" stroke-opacity="0.4"/>
+    <path d="M36 33 h10 l5 5 v12 h-15 z M46 33 v5 h5 M39 42 h9 M39 46 h6" fill="none" stroke="#A5B4FC" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="24" y="88" class="font title">Write Docs</text>
+    <text x="24" y="112" class="font desc">NotebookLM-style authoring with auto-filled</text>
+    <text x="24" y="130" class="font desc">metadata, live split editor &amp; embedded figures.</text>
+    <!-- Pills -->
+    <rect x="24" y="148" width="60" height="24" rx="12" fill="#312E81" fill-opacity="0.55" stroke="#818CF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="54" y="164" text-anchor="middle" class="font pill" fill="#C7D2FE">.docx</text>
+    <rect x="92" y="148" width="48" height="24" rx="12" fill="#312E81" fill-opacity="0.55" stroke="#818CF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="116" y="164" text-anchor="middle" class="font pill" fill="#C7D2FE">.md</text>
+    <rect x="148" y="148" width="76" height="24" rx="12" fill="#312E81" fill-opacity="0.55" stroke="#818CF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="186" y="164" text-anchor="middle" class="font pill" fill="#C7D2FE">Auto-fill</text>
+  </g>
+
+  <!-- ================= CARD 3: Create Slides ================= -->
+  <g transform="translate(804, 28)" filter="url(#card-shadow)">
+    <rect width="360" height="190" rx="14" fill="url(#card-grad)" stroke="#10B981" stroke-width="1.2" stroke-opacity="0.48"/>
+    <rect x="24" y="22" width="40" height="40" rx="10" fill="#064E3B" fill-opacity="0.6" stroke="#34D399" stroke-width="0.9" stroke-opacity="0.4"/>
+    <rect x="33" y="33" width="22" height="15" rx="2" fill="none" stroke="#34D399" stroke-width="1.6"/>
+    <line x1="44" y1="48" x2="44" y2="53" stroke="#34D399" stroke-width="1.6"/>
+    <line x1="38" y1="53" x2="50" y2="53" stroke="#34D399" stroke-width="1.6" stroke-linecap="round"/>
+    <line x1="38" y1="39" x2="50" y2="39" stroke="#34D399" stroke-width="1.4" stroke-linecap="round"/>
+    <line x1="38" y1="43" x2="46" y2="43" stroke="#34D399" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="24" y="88" class="font title">Create Slides</text>
+    <text x="24" y="112" class="font desc">Generates grounded 16:9 slide decks with live</text>
+    <text x="24" y="130" class="font desc">preview, speaker notes &amp; extracted doc images.</text>
+    <!-- Pills -->
+    <rect x="24" y="148" width="56" height="24" rx="12" fill="#064E3B" fill-opacity="0.55" stroke="#34D399" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="52" y="164" text-anchor="middle" class="font pill" fill="#6EE7B7">.pptx</text>
+    <rect x="88" y="148" width="76" height="24" rx="12" fill="#064E3B" fill-opacity="0.55" stroke="#34D399" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="126" y="164" text-anchor="middle" class="font pill" fill="#6EE7B7">4 Themes</text>
+    <rect x="172" y="148" width="50" height="24" rx="12" fill="#064E3B" fill-opacity="0.55" stroke="#34D399" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="197" y="164" text-anchor="middle" class="font pill" fill="#6EE7B7">16:9</text>
+  </g>
+
+  <!-- ================= CARD 4: Multi-Format + Live Sync ================= -->
+  <g transform="translate(36, 242)" filter="url(#card-shadow)">
+    <rect width="360" height="190" rx="14" fill="url(#card-grad)" stroke="#38BDF8" stroke-width="1.2" stroke-opacity="0.45"/>
+    <rect x="24" y="22" width="40" height="40" rx="10" fill="#0C4A6E" fill-opacity="0.6" stroke="#38BDF8" stroke-width="0.9" stroke-opacity="0.4"/>
+    <path d="M35 37 l9 -5 l9 5 l-9 5 z M35 42 l9 5 l9 -5 M35 47 l9 5 l9 -5" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="24" y="88" class="font title">Multi-Format + Live Sync</text>
+    <text x="24" y="112" class="font desc">Canonical Markdown ingestion, SHA-256 cache</text>
+    <text x="24" y="130" class="font desc">&amp; live folder watcher — extensible via config.</text>
+    <!-- All 6 Format Pills -->
+    <rect x="24" y="148" width="42" height="24" rx="10" fill="#0C4A6E" fill-opacity="0.55" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="45" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">PDF</text>
+    <rect x="72" y="148" width="49" height="24" rx="10" fill="#0C4A6E" fill-opacity="0.55" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="96.5" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">DOCX</text>
+    <rect x="127" y="148" width="46" height="24" rx="10" fill="#0C4A6E" fill-opacity="0.55" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="150" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">PPTX</text>
+    <rect x="179" y="148" width="49" height="24" rx="10" fill="#0C4A6E" fill-opacity="0.55" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="203.5" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">HTML</text>
+    <rect x="234" y="148" width="38" height="24" rx="10" fill="#0C4A6E" fill-opacity="0.55" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="253" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">MD</text>
+    <rect x="278" y="148" width="40" height="24" rx="10" fill="#0C4A6E" fill-opacity="0.55" stroke="#38BDF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="298" y="164" text-anchor="middle" class="font pill" fill="#7DD3FC">TXT</text>
+  </g>
+
+  <!-- ================= CARD 5: Any Model, Any Provider ================= -->
+  <g transform="translate(420, 242)" filter="url(#card-shadow)">
+    <rect width="360" height="190" rx="14" fill="url(#card-grad)" stroke="#F59E0B" stroke-width="1.2" stroke-opacity="0.45"/>
+    <rect x="24" y="22" width="40" height="40" rx="10" fill="#78350F" fill-opacity="0.45" stroke="#FBBF24" stroke-width="0.9" stroke-opacity="0.4"/>
+    <rect x="36" y="34" width="16" height="16" rx="3" fill="none" stroke="#FBBF24" stroke-width="1.5"/>
+    <line x1="40" y1="30" x2="40" y2="34" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round"/>
+    <line x1="48" y1="30" x2="48" y2="34" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round"/>
+    <line x1="40" y1="50" x2="40" y2="54" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round"/>
+    <line x1="48" y1="50" x2="48" y2="54" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round"/>
+    <line x1="32" y1="42" x2="36" y2="42" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round"/>
+    <line x1="52" y1="42" x2="56" y2="42" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="24" y="88" class="font title">Any Model, Any Provider</text>
+    <text x="24" y="112" class="font desc">Assign Generation, Utility, Vision &amp; Embedding</text>
+    <text x="24" y="130" class="font desc">roles — with per-model Qdrant collections.</text>
+    <!-- Pills -->
+    <rect x="24" y="148" width="84" height="24" rx="12" fill="#78350F" fill-opacity="0.45" stroke="#FBBF24" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="66" y="164" text-anchor="middle" class="font pill" fill="#FDE68A">OpenRouter</text>
+    <rect x="115" y="148" width="64" height="24" rx="12" fill="#78350F" fill-opacity="0.45" stroke="#FBBF24" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="147" y="164" text-anchor="middle" class="font pill" fill="#FDE68A">OpenAI</text>
+    <rect x="186" y="148" width="62" height="24" rx="12" fill="#78350F" fill-opacity="0.45" stroke="#FBBF24" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="217" y="164" text-anchor="middle" class="font pill" fill="#FDE68A">Gemini</text>
+    <rect x="255" y="148" width="64" height="24" rx="12" fill="#78350F" fill-opacity="0.45" stroke="#FBBF24" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="287" y="164" text-anchor="middle" class="font pill" fill="#FDE68A">Ollama</text>
+  </g>
+
+  <!-- ================= CARD 6: Multi-Surface Workspace ================= -->
+  <g transform="translate(804, 242)" filter="url(#card-shadow)">
+    <rect width="360" height="190" rx="14" fill="url(#card-grad)" stroke="#818CF8" stroke-width="1.2" stroke-opacity="0.5"/>
+    <rect x="24" y="22" width="40" height="40" rx="10" fill="#312E81" fill-opacity="0.6" stroke="#818CF8" stroke-width="0.9" stroke-opacity="0.4"/>
+    <rect x="33" y="34" width="22" height="15" rx="2.2" fill="none" stroke="#A5B4FC" stroke-width="1.5"/>
+    <line x1="40" y1="34" x2="40" y2="49" stroke="#A5B4FC" stroke-width="1.4"/>
+    <text x="24" y="88" class="font title">Multi-Surface Workspace</text>
+    <text x="24" y="112" class="font desc">One local-first engine powering the Web UI,</text>
+    <text x="24" y="130" class="font desc">floating desktop sidebar &amp; Rich CLI.</text>
+    <!-- Pills -->
+    <rect x="24" y="148" width="68" height="24" rx="12" fill="#312E81" fill-opacity="0.55" stroke="#818CF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="58" y="164" text-anchor="middle" class="font pill" fill="#C7D2FE">Web UI</text>
+    <rect x="100" y="148" width="74" height="24" rx="12" fill="#312E81" fill-opacity="0.55" stroke="#818CF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="137" y="164" text-anchor="middle" class="font pill" fill="#C7D2FE">Sidebar</text>
+    <rect x="182" y="148" width="48" height="24" rx="12" fill="#312E81" fill-opacity="0.55" stroke="#818CF8" stroke-width="0.8" stroke-opacity="0.45"/>
+    <text x="206" y="164" text-anchor="middle" class="font pill" fill="#C7D2FE">CLI</text>
+  </g>
+</svg>
