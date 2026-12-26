@@ -31,8 +31,14 @@ def _pack_units(
         paragraph = paragraph.strip()
         if not paragraph:
             continue
+        is_display_math = (
+            paragraph.startswith("$$")
+            and paragraph.endswith("$$")
+            and len(paragraph) >= 4
+        )
         candidate = f"{current}\n\n{paragraph}".strip() if current else paragraph
-        if len(candidate) <= target_chars:
+        limit = max_chars if (current and is_display_math) else target_chars
+        if len(candidate) <= limit:
             if not current:
                 current_page = page
             current = candidate
@@ -40,7 +46,7 @@ def _pack_units(
         if current:
             parts.append((current, current_page))
             current = ""
-        if len(paragraph) <= max_chars:
+        if len(paragraph) <= max_chars or is_display_math:
             current = paragraph
             current_page = page
             continue

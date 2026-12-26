@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from io import BytesIO
 from functools import lru_cache
 from pathlib import Path
 
 from app.indexing.content import ContentError
+
+logger = logging.getLogger(__name__)
 
 MARKDOWN_SOURCES = {".md", ".markdown"}
 HTML_SOURCES = {".html", ".htm"}
@@ -19,6 +22,7 @@ _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _FENCE_RE = re.compile(r"(?ms)^(```|~~~)[^\n]*\n.*?^\1[^\n]*$")
+_MATH_BLOCK_RE = re.compile(r"(?ms)^\$\$[^\n]*\n.*?^\$\$[ \t]*$")
 
 
 # --------------------------------------------------------------------------- #
@@ -72,7 +76,14 @@ def _normalize_markdown(text: str) -> str:
         fences.append(match.group(0))
         return f"\x00FENCE{len(fences) - 1}\x00"
 
+    math_blocks: list[str] = []
+
+    def protect_math(match: re.Match[str]) -> str:
+        math_blocks.append(match.group(0))
+        return f"\x00MATH{len(math_blocks) - 1}\x00"
+
     text = _FENCE_RE.sub(protect_fence, text)
+    text = _MATH_BLOCK_RE.sub(protect_math, text)
     text = text.replace(_PICTURE_START, "\x00PICTURE_START\x00")
     text = text.replace(_PICTURE_END, "\x00PICTURE_END\x00")
 
@@ -83,6 +94,8 @@ def _normalize_markdown(text: str) -> str:
 
     text = text.replace("\x00PICTURE_START\x00", _PICTURE_START)
     text = text.replace("\x00PICTURE_END\x00", _PICTURE_END)
+    for index, math_block in enumerate(math_blocks):
+        text = text.replace(f"\x00MATH{index}\x00", math_block)
     for index, fence in enumerate(fences):
         text = text.replace(f"\x00FENCE{index}\x00", fence)
 
@@ -115,6 +128,30 @@ def _markitdown_html(path: Path) -> str:
     return result.markdown or ""
 
 
+def _markitdown_docx(path: Path) -> str:
+    """Convert DOCX via the single MarkItDown pipeline, preserving OMML math as LaTeX."""
+    from app.ingestion.math_docx import (
+        inject_docx_math_placeholders,
+        restore_math_placeholders,
+    )
+
+    injected = inject_docx_math_placeholders(path)
+    if injected is None:
+        return _markitdown().convert(str(path)).markdown or ""
+
+    from markitdown import StreamInfo
+
+    docx_bytes, placeholders = injected
+    result = _markitdown().convert_stream(
+        BytesIO(docx_bytes),
+        stream_info=StreamInfo(
+            extension=".docx",
+            mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+    )
+    return restore_math_placeholders(result.markdown or "", placeholders)
+
+
 def canonical_markdown(path: Path) -> str:
     """Convert one supported document to canonical Markdown."""
     suffix = path.suffix.lower()
@@ -128,6 +165,8 @@ def canonical_markdown(path: Path) -> str:
         text = pymupdf4llm.to_markdown(str(path))
     elif suffix in HTML_SOURCES:
         text = _markitdown_html(path)
+    elif suffix == ".docx":
+        text = _markitdown_docx(path)
     elif suffix in MARKITDOWN_SOURCES:
         text = _markitdown().convert(str(path)).markdown or ""
     else:
@@ -184,6 +223,26 @@ def _blocks_from_markdown(text: str) -> list[dict]:
             code = "\n".join(code_lines).strip()
             if code:
                 blocks.append({"type": "text", "text": code})
+            continue
+
+        # Display math blocks ($$...$$) stay atomic so LaTeX is never split or misparsed.
+        if stripped.startswith("$$"):
+            flush_paragraph()
+            if len(stripped) >= 4 and stripped.endswith("$$"):
+                blocks.append({"type": "text", "text": stripped})
+                index += 1
+                continue
+            math_lines = [line]
+            index += 1
+            while index < len(lines):
+                math_lines.append(lines[index])
+                if lines[index].strip().endswith("$$"):
+                    index += 1
+                    break
+                index += 1
+            math_block = "\n".join(math_lines).strip()
+            if math_block:
+                blocks.append({"type": "text", "text": math_block})
             continue
 
         if stripped.startswith("#"):
@@ -285,7 +344,19 @@ def _pdf_page_markdowns(path: Path) -> list[tuple[int, str]] | None:
         if page_number < 1:
             continue
         pages.append((page_number, _normalize_markdown(chunk.get("text") or "")))
-    return pages or None
+    if not pages:
+        return None
+    try:
+        from app.ingestion.math_ocr import ocr_pdf_pages
+
+        ocr_pages = ocr_pdf_pages(path, pages)
+        pages = [
+            (page_number, _normalize_markdown(md) if md != orig else orig)
+            for (page_number, orig), (_, md) in zip(pages, ocr_pages)
+        ]
+    except Exception as error:
+        logger.warning("pdf math OCR skipped for %s: %s", path.name, error)
+    return pages
 
 
 _SLIDE_MARKER_RE = re.compile(r"<!--\s*Slide number:\s*(\d+)\s*-->")

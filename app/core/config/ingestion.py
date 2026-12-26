@@ -66,6 +66,32 @@ class IngestionSettings(ConfigGroup):
     # Largest file (bytes) the on-demand content API will read in one call.
     content_max_bytes: int = 4_000_000
 
+    # Selective PDF math OCR via configured Vision API models.
+    # auto: OCR only pages with math fonts/symbols, garbled glyphs, or visual-only scans.
+    # off: skip Vision OCR completely; always: OCR every PDF page.
+    pdf_math_ocr: str = "auto"
+    pdf_math_ocr_dpi: int = 150
+    pdf_math_ocr_jpeg_quality: int = 85
+    pdf_math_ocr_max_workers: int = 4
+    pdf_math_ocr_max_tokens: int = 2400
+    # Heuristic thresholds for pdf_math_ocr="auto" (per page).
+    pdf_math_ocr_min_math_fonts: int = 2
+    pdf_math_ocr_min_equation_lines: int = 2
+    pdf_math_ocr_min_math_symbols: int = 4
+    pdf_math_ocr_min_garbled_chars: int = 3
+    pdf_math_ocr_low_text_chars: int = 40
+    pdf_math_ocr_min_drawings: int = 25
+
+    @field_validator("pdf_math_ocr", mode="before")
+    @classmethod
+    def _validate_pdf_math_ocr(cls, value: object) -> str:
+        mode = str(value or "").strip().lower()
+        if mode not in {"auto", "off", "always"}:
+            raise ValueError(
+                f"pdf_math_ocr must be one of 'auto', 'off', 'always'; got {value!r}"
+            )
+        return mode
+
     @field_validator("supported_extensions", mode="before")
     @classmethod
     def _parse_extensions(cls, value: object) -> object:

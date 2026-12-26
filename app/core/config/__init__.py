@@ -50,6 +50,17 @@ WATCH_POLL_SECONDS = settings.ingestion.watch_poll_seconds
 WORKER_MAX_SETTLE_MULTIPLIER = settings.ingestion.worker_max_settle_multiplier
 TABLE_MAX_ROW_KEYS = settings.ingestion.table_max_row_keys
 CONTENT_MAX_BYTES = settings.ingestion.content_max_bytes
+PDF_MATH_OCR = settings.ingestion.pdf_math_ocr
+PDF_MATH_OCR_DPI = settings.ingestion.pdf_math_ocr_dpi
+PDF_MATH_OCR_JPEG_QUALITY = settings.ingestion.pdf_math_ocr_jpeg_quality
+PDF_MATH_OCR_MAX_WORKERS = settings.ingestion.pdf_math_ocr_max_workers
+PDF_MATH_OCR_MAX_TOKENS = settings.ingestion.pdf_math_ocr_max_tokens
+PDF_MATH_OCR_MIN_MATH_FONTS = settings.ingestion.pdf_math_ocr_min_math_fonts
+PDF_MATH_OCR_MIN_EQUATION_LINES = settings.ingestion.pdf_math_ocr_min_equation_lines
+PDF_MATH_OCR_MIN_MATH_SYMBOLS = settings.ingestion.pdf_math_ocr_min_math_symbols
+PDF_MATH_OCR_MIN_GARBLED_CHARS = settings.ingestion.pdf_math_ocr_min_garbled_chars
+PDF_MATH_OCR_LOW_TEXT_CHARS = settings.ingestion.pdf_math_ocr_low_text_chars
+PDF_MATH_OCR_MIN_DRAWINGS = settings.ingestion.pdf_math_ocr_min_drawings
 
 # Embeddings
 OPENROUTER_BASE_URL = settings.embeddings.openrouter_base_url
